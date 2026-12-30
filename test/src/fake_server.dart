@@ -18,6 +18,9 @@ class FakeServer {
   final batches = <List<Json>>[];
   FutureOr<Response> Function(List<Json> batch)? onRequest;
 
+  /// What the computer says it is connected through.
+  String network = 'wifi';
+
   /// Everything sent to [endpoint].
   List<Json> sentTo(String endpoint) => [
     for (final (i, request) in requests.indexed)
@@ -51,7 +54,7 @@ class FakeServer {
       const MethodChannel('flutter_device_info_plus'),
       (call) async => switch (call.method) {
         'getDeviceInfo' => {'manufacturer': 'LENOVO', 'model': '20XW0026US'},
-        'getNetworkInfo' => {'connectionType': 'wifi'},
+        'getNetworkInfo' => {'connectionType': network},
         'getSensorInfo' => <String, dynamic>{},
         _ => null,
       },

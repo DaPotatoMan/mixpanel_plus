@@ -70,11 +70,10 @@ class DesktopClient {
     if (instance._queue.isNotEmpty) unawaited(instance.flush());
 
     // Like the official SDK, upload when the app is no longer in front, because
-    // it may be closed before the timer runs. The binding keeps the listener.
+    // it may be closed before the timer runs. When it comes back, the computer
+    // may be on another network. The binding keeps the listener.
     AppLifecycleListener(
-      onStateChange: (state) {
-        if (state != .resumed) unawaited(instance.flush());
-      },
+      onStateChange: (state) => unawaited(state == .resumed ? instance._device.refresh() : instance.flush()),
     );
     return instance;
   }

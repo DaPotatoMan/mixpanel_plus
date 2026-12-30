@@ -234,6 +234,21 @@ void main() {
       );
     });
 
+    test(r'$wifi follows the network when the app comes back to the front', () async {
+      final client = await server.connect();
+      await client.track('on Wi-Fi');
+
+      server.network = 'ethernet';
+      binding
+        ..handleAppLifecycleStateChanged(.inactive)
+        ..handleAppLifecycleStateChanged(.resumed);
+      await pumpEventQueue();
+      await client.track('on a cable');
+      await client.flush();
+
+      expect([for (final properties in server.eventProperties) properties[r'$wifi']], [true, false]);
+    });
+
     test('the library version is the one in pubspec.yaml', () {
       final version = RegExp(r'^version: (.+)$', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())![1];
       expect(DesktopDevice.libraryVersion, version);

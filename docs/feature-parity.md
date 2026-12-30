@@ -16,7 +16,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Groups and group profiles | ✅ |
 | Opting in and out | ✅ |
 | Batching, offline storage, retries | ✅ |
-| Properties added to every event | ⚠️ no carrier or radio, and `$wifi` is only read at launch |
+| Properties added to every event | ⚠️ no carrier or radio |
 | Automatic events | ❌ |
 | Automatic click capture | ❌ manual calls work |
 | Feature flags | ❌ fallback values only |
@@ -106,7 +106,7 @@ A desktop app that is closed exits at once, so nothing is uploaded at that momen
 | `$app_version_string`, `$app_build_number` | From the `version` in your app's `pubspec.yaml` |
 | `$screen_width`, `$screen_height` | The first screen, in logical pixels as on iOS and macOS. Android sends physical pixels. |
 | `$manufacturer`, `$model` | As the computer's firmware names them, like `LENOVO` and `20XW0026US` |
-| `$wifi` | Whether the computer was on Wi-Fi when the app started. The official SDK keeps it up to date. |
+| `$wifi` | Whether the computer is on Wi-Fi. Read when the app starts and each time it comes back to the front. The official SDK is told of every change. |
 | `$carrier`, `$radio` | Not sent, because a computer has no mobile network. macOS doesn't send them either. |
 | `$brand`, `$has_nfc` and other phone details | Not sent |
 
