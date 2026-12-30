@@ -25,7 +25,7 @@ flutter test --test-randomize-ordering-seed=random   # must pass in any order
 - Change state before the first `await` in a method, so calls that aren't awaited still take effect in order.
 - Use the official SDK's types and copy its behaviour. Read its source in the pub cache before you write our version of something.
 - Never call `Hive.init`. The app may use Hive too.
-- `lib/src/` only runs on Windows and Linux, so it can use `dart:io`. It is still compiled into web apps, where `dart:io` calls throw, so `MixpanelPlus.init` must never reach it on the web.
+- `lib/src/` only runs on Windows and Linux, so it can use `dart:io`. A web build must not contain it: `lib/mixpanel_plus.dart` reaches it through one conditional import, which gives web a stub. Never import from `src/` there in another way. A test checks this.
 - The pubspec must resolve on Flutter 3.44, which has Dart 3.12. Check the SDK constraint of a dependency before you raise its version.
 - Update `CHANGELOG.md` and the docs with the code. Commit or push only when asked.
 - Never create or push a tag unless asked. A pushed tag like `v0.2.0` publishes that version to pub.dev, which can't be undone.

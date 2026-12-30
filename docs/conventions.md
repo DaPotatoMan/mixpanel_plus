@@ -23,6 +23,7 @@ A class has one reason to change, and a file holds one class or one small family
 
 | Class | Its one job |
 |---|---|
+| `initDesktop` | Keep one client per token |
 | `DesktopMixpanel` and its parts | Translate the official API into client calls |
 | `DesktopClient` | Decide what is recorded and when it is sent |
 | `DesktopUser` | Know who the data belongs to |

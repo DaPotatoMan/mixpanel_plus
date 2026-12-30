@@ -1,6 +1,7 @@
 ## 0.1.1
 
 * The licence file has the standard MIT text, so that pub.dev recognises it. The licence itself is the same.
+* Web builds no longer contain the Windows and Linux client, which they never used.
 
 ## 0.1.0
 

@@ -18,6 +18,8 @@ MixpanelPlus.init
 lib/
 ├── mixpanel_plus.dart          Picks the implementation. Re-exports the official API.
 └── src/
+    ├── desktop_instances.dart   One client per token. The only way in from `mixpanel_plus.dart`.
+    ├── desktop_instances_stub.dart  What a web build gets in its place.
     ├── desktop_mixpanel.dart    The official API: Mixpanel, People, groups, flags, autocapture.
     ├── desktop_client.dart      What is recorded, and when it is uploaded.
     ├── desktop_user.dart        The user: IDs, opt-out choice, app version, super properties, timers, held updates.
@@ -44,6 +46,7 @@ docs/
 
 Each class has one job, and [conventions.md](conventions.md) says how to keep it that way. In short:
 
+- `initDesktop` keeps one client per token, because two would overwrite each other's saved events.
 - `DesktopMixpanel` only translates calls.
 - `DesktopClient` makes the decisions: what is recorded, for which user, and when it is sent.
 - `DesktopUser` and `DesktopQueue` hold the state, and do no input or output.
@@ -51,6 +54,14 @@ Each class has one job, and [conventions.md](conventions.md) says how to keep it
 - `DesktopStorage`, `DesktopUploader` and `DesktopDevice` do the input and output, and know nothing about users or events.
 
 The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used. One file compares them with the installed official SDK.
+
+## Web builds
+
+Everything in `lib/src/` needs `dart:io`, which a web build doesn't have. `mixpanel_plus.dart` therefore imports `desktop_instances.dart` conditionally: where `dart:io` exists it gets the real file, and on the web it gets `desktop_instances_stub.dart`, which has the same function and nothing behind it. The web build then contains none of the Windows and Linux client.
+
+The stub is never called, because `MixpanelPlus.init` only asks for a desktop client on Windows and Linux.
+
+pub.dev still lists the package as not ready for WebAssembly, because `mixpanel_flutter` imports `dart:io` itself.
 
 ## Why subclasses
 

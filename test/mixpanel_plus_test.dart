@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:checks/checks.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +65,20 @@ void main() {
     check(nativePlugin.calls.single.arguments).isA<Map<dynamic, dynamic>>()
       ..['config'].isNull
       ..not(.it()..containsKey('serverURL'));
+  });
+
+  test('a web build gets a stub in place of the Windows and Linux client, which needs dart:io', () {
+    // The first address of an import is the one used where there is no `dart:io`.
+    List<String> importsOnWeb(String file) => [
+      for (final match in RegExp(
+        "^import 'package:mixpanel_plus/(.+?)'",
+        multiLine: true,
+      ).allMatches(File(file).readAsStringSync()))
+        match[1]!,
+    ];
+
+    check(importsOnWeb('lib/mixpanel_plus.dart')).deepEquals(['src/desktop_instances_stub.dart']);
+    check(importsOnWeb('lib/src/desktop_instances_stub.dart')).isEmpty;
   });
 
   group('on Windows and Linux', () {
