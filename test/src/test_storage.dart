@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -33,4 +34,14 @@ class TestStorage extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationSupportPath() async => isAvailable ? directory.path : null;
+}
+
+/// Collects what clients report about their storage during the current test,
+/// in place of printing it.
+List<String> captureWarnings() {
+  final warnings = <String>[];
+  final originalDebugPrint = debugPrint;
+  debugPrint = (message, {wrapWidth}) => warnings.add(message!);
+  addTearDown(() => debugPrint = originalDebugPrint);
+  return warnings;
 }

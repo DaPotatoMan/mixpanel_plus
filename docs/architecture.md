@@ -5,7 +5,8 @@
 ```text
 BasicMixpanel.init
 ├── Android, iOS, macOS, web ── Mixpanel (mixpanel_flutter)
-└── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ── Mixpanel's HTTP API
+└── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUploader ── Mixpanel's HTTP API
+                                                                  └─ DesktopStorage ─── a file on disk
 ```
 
 ## Files
@@ -15,17 +16,26 @@ lib/
 ├── basic_mixpanel.dart          Picks the implementation. Re-exports the official API.
 └── src/
     ├── desktop_mixpanel.dart    The official API: Mixpanel, People, groups, flags, autocapture.
-    └── desktop_client.dart      State, storage, queue, uploads and retries.
+    ├── desktop_client.dart      The user, the queues, and when they are uploaded.
+    ├── desktop_uploader.dart    One request to Mixpanel: retries, timeout and what the answer means.
+    └── desktop_storage.dart     The saved file: opening, repairing and writing changes.
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
-├── desktop_client_test.dart     Batching, failures, storage, users and opting out.
+├── desktop_client_test.dart     Batching, failures, users and opting out.
+├── desktop_storage_test.dart    Restarts, damaged or locked files, and an app that uses Hive too.
 ├── src/fake_server.dart         Stands in for Mixpanel and records uploads.
 ├── src/test_storage.dart        Gives each test an empty directory to save to.
 └── src/other_copy.dart          Keeps the saved file open, like a second running copy of the app.
 ```
 
-`desktop_mixpanel.dart` only translates calls. Anything about state or networking belongs in `desktop_client.dart`.
+Each file has one job:
+
+- `desktop_mixpanel.dart` only translates calls.
+- `desktop_client.dart` holds all state and makes the decisions: what is recorded, for which user, and when it is sent.
+- `desktop_uploader.dart` and `desktop_storage.dart` do the input and output, and keep no state of the user or the queues.
+
+The storage and upload tests go through `DesktopClient`, because that is how the two are used.
 
 ## Why subclasses
 
@@ -53,7 +63,7 @@ Each token has a [Hive](https://pub.dev/packages/hive_ce) box, `mixpanel_<token>
 | A number that counts up | One queued entry: `{"endpoint": "track", "data": {...}}` |
 | `state` | Everything else: IDs, opt-out choice, super properties, event timers and held profile updates |
 
-- **The box is only read at launch.** After that the client's fields are the truth. Each change records the keys it touched, and the next save writes those entries, or deletes the ones that are gone.
+- **The box is only read at launch.** After that the client's fields are the truth. The client tells `DesktopStorage` which keys it changed, and the next save asks it for those entries. It writes them, or deletes the ones that are gone.
 - **Keys give the order.** New entries get a higher key than any before, and a queue is restored in key order.
 - **Values are JSON text,** because Hive returns a saved map as `Map<dynamic, dynamic>`.
 - **`Hive.init` is never called,** because the app may use Hive too. The path is passed to `openBox` instead.
