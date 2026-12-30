@@ -19,7 +19,7 @@ Windows and Linux:
 * The identified user is remembered after a restart.
 * Added timed events, groups, opting out and the remaining profile operations.
 * Profile updates made before `identify()` are held until it is called, like on other platforms.
-* Every event now carries `$os_version`, `$app_version_string`, `$app_build_number`, `$screen_width`, `$screen_height` and `$lib_version`, like on other platforms. The package now depends on `package_info_plus` for the app's version.
+* Every event now carries `$os_version`, `$app_version_string`, `$app_build_number`, `$screen_width`, `$screen_height`, `$manufacturer`, `$model`, `$wifi` and `$lib_version`, like on other platforms. The package now depends on `package_info_plus` for the app's version, and on `flutter_device_info_plus` for the computer's model and network.
 * Queued events are also uploaded when the app's window loses focus or is minimised, like on other platforms.
 * `optOutTracking()` deletes an identified user's profile from Mixpanel, like on other platforms. This can't be undone.
 * `alias()` is uploaded right away, like on other platforms.

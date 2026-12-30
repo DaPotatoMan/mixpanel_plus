@@ -34,8 +34,8 @@ void main() {
       expect(mixpanel, isA<DesktopMixpanel>());
       expect(await mixpanel.getSuperProperties(), {'a': 1});
       expect(nativeCalls, isEmpty);
-      // No plugin answers in a test, like in an app that has no version.
-      expect(warnings.single, contains('could not read the app version'));
+      // No plugin answers in a test, and events are tracked without what it would say.
+      expect(warnings, [contains('could not read the app version'), contains('could not read the computer model')]);
     });
   }
 

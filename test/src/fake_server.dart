@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
 import 'package:basic_mixpanel/src/http_api.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
@@ -36,13 +38,23 @@ class FakeServer {
   }) async {
     // Otherwise the new client would get the open box, without reading the file.
     await Hive.close();
-    // The app that is starting. No plugin answers for it in a test.
+    // The app that is starting and its computer. No plugin answers for them in
+    // a test.
     PackageInfo.setMockInitialValues(
       appName: 'Example',
       packageName: 'com.example.app',
       version: '1.4.0',
       buildNumber: '7',
       buildSignature: '',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_device_info_plus'),
+      (call) async => switch (call.method) {
+        'getDeviceInfo' => {'manufacturer': 'LENOVO', 'model': '20XW0026US'},
+        'getNetworkInfo' => {'connectionType': 'wifi'},
+        'getSensorInfo' => <String, dynamic>{},
+        _ => null,
+      },
     );
     return DesktopClient.load(
       token: 'token',

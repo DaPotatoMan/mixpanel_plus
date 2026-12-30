@@ -16,7 +16,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Groups and group profiles | ✅ |
 | Opting in and out | ✅ |
 | Batching, offline storage, retries | ✅ |
-| Properties added to every event | ⚠️ no device model or manufacturer |
+| Properties added to every event | ⚠️ no carrier or radio, and `$wifi` is only read at launch |
 | Automatic events | ❌ |
 | Automatic click capture | ❌ manual calls work |
 | Feature flags | ❌ fallback values only |
@@ -105,13 +105,15 @@ A desktop app that is closed exits at once, so nothing is uploaded at that momen
 | `$os_version` | The system's own description, like `"Windows 11 Pro" 10.0 (Build 26100)` |
 | `$app_version_string`, `$app_build_number` | From the `version` in your app's `pubspec.yaml` |
 | `$screen_width`, `$screen_height` | The first screen, in logical pixels as on iOS and macOS. Android sends physical pixels. |
-| `$model`, `$manufacturer`, `$brand` | Not sent |
-| `$carrier`, `$wifi`, `$radio` and other phone details | Not sent |
+| `$manufacturer`, `$model` | As the computer's firmware names them, like `LENOVO` and `20XW0026US` |
+| `$wifi` | Whether the computer was on Wi-Fi when the app started. The official SDK keeps it up to date. |
+| `$carrier`, `$radio` | Not sent, because a computer has no mobile network. macOS doesn't send them either. |
+| `$brand`, `$has_nfc` and other phone details | Not sent |
 
 If your reports need a property that isn't sent, register it yourself:
 
 ```dart
-await mixpanel.registerSuperProperties({r'$model': 'ThinkPad X1'});
+await mixpanel.registerSuperProperties({r'$brand': 'ThinkPad'});
 ```
 
 `reset()` and `optOutTracking()` clear super properties, so register them again afterwards.
