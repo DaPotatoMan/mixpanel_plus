@@ -52,6 +52,7 @@ Feature flags and automatic click capture aren't supported. Calling them is safe
 - [Getting started](https://docs.page/DaPotatoMan/mixpanel_plus): installing, creating the client and its options.
 - [Feature parity](https://docs.page/DaPotatoMan/mixpanel_plus/feature-parity): what works on Windows and Linux, and what differs from the official SDK.
 - [Windows and Linux](https://docs.page/DaPotatoMan/mixpanel_plus/desktop): how events are stored, uploaded, retried and linked to users.
+- [Example app](example/): a Windows and Linux app that tracks, identifies, uploads and opts out.
 
 ## Contributing
 

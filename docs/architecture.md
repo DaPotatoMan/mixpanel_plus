@@ -30,6 +30,7 @@ lib/
 test/
 ├── *_test.dart                 One file per behaviour: events, identity, uploading, storage and so on.
 └── helpers/                    The app under test, and what stands in for Mixpanel, the disk and native plugins.
+example/                        A Windows and Linux app that shows the API. pub.dev shows its `main.dart`.
 .github/workflows/
 ├── ci.yml                      Checks every push and pull request.
 └── publish.yml                 Publishes the version of a pushed tag to pub.dev.

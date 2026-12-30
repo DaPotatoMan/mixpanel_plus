@@ -1,0 +1,20 @@
+name: mixpanel_plus_example
+description: Shows mixpanel_plus in a Windows and Linux app.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mixpanel_plus:
+    path: ../
+
+dev_dependencies:
+  very_good_analysis: ^10.3.0
+
+flutter:
+  uses-material-design: true
