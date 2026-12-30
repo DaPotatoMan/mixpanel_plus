@@ -16,7 +16,7 @@ class DesktopQueue {
   /// Called with the key of every entry that is added or removed.
   final void Function(int key) _onChanged;
 
-  final _entries = {for (final endpoint in Endpoint.values) endpoint: <int, Json>{}};
+  final _entries = <Endpoint, Map<int, Json>>{for (final endpoint in Endpoint.values) endpoint: {}};
   int _nextKey = 0;
 
   bool get isNotEmpty => _entries.values.any((entries) => entries.isNotEmpty);

@@ -61,6 +61,13 @@ Apps get the official `mixpanel_flutter` types on every platform, so:
 
 ## Dart
 
+### Lint rules
+
+The rules come from [`very_good_analysis`](https://pub.dev/packages/very_good_analysis), which also turns on the analyzer's strict modes. `analysis_options.yaml` only lists what this package does differently.
+
+- **Switch a rule off there only with a comment that says why.** For one line, use `// ignore:` with the reason after it.
+- **The package stays on version 10.** Version 11 needs Dart 3.13, and this package must still resolve on Dart 3.12.
+
 ### Prefer modern Dart
 
 The package's language version is Dart 3.12. Use a newer feature wherever it makes the code shorter and no harder to read:
