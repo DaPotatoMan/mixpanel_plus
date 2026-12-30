@@ -70,6 +70,19 @@ void main() {
       });
     });
 
+    test('uploads when the app is no longer in front', () {
+      withFakeTime((async, client) {
+        binding.handleAppLifecycleStateChanged(.resumed);
+        unawaited(client.track('opened'));
+        async.flushMicrotasks();
+        expect(server.batches, isEmpty);
+
+        binding.handleAppLifecycleStateChanged(.inactive);
+        async.flushMicrotasks();
+        expect(server.eventNames, ['opened']);
+      });
+    });
+
     test('overlapping flushes do not send events twice', () async {
       final client = await server.connect();
       await client.track('opened');

@@ -10,6 +10,7 @@ import 'src/fake_server.dart';
 import 'src/test_storage.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late TestStorage storage;
   late FakeServer server;
   late List<String> warnings;

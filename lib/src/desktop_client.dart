@@ -6,15 +6,16 @@ import 'package:basic_mixpanel/src/desktop_storage.dart';
 import 'package:basic_mixpanel/src/desktop_uploader.dart';
 import 'package:basic_mixpanel/src/desktop_user.dart';
 import 'package:basic_mixpanel/src/http_api.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
 /// Mixpanel client for platforms without a native SDK, built on the HTTP API.
 ///
-/// Data is saved to disk, then uploaded in batches every [uploadInterval].
-/// Anything that can't be delivered stays queued, including across restarts.
+/// Data is saved to disk, then uploaded in batches every [uploadInterval] and
+/// when the app is no longer in front. Anything that can't be delivered stays
+/// queued, including across restarts.
 ///
 /// Methods change state synchronously, so calls take effect in order even when
 /// they aren't awaited. The returned futures complete once the change is saved.
@@ -67,6 +68,14 @@ class DesktopClient {
     // Don't wait for the timer, or an app that is only ever open briefly would
     // never upload anything.
     if (instance._queue.isNotEmpty) unawaited(instance.flush());
+
+    // Like the official SDK, upload when the app is no longer in front, because
+    // it may be closed before the timer runs. The binding keeps the listener.
+    AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != .resumed) unawaited(instance.flush());
+      },
+    );
     return instance;
   }
 

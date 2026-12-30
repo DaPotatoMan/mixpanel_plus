@@ -57,7 +57,7 @@ The cost is that every public method must be overridden. One that isn't calls th
 
 - **State changes happen before the first `await`** in each method. Calls therefore take effect in order, even when the app doesn't await them. Keep it this way when adding methods.
 - **Saves share one write** when many happen at once, and never overlap.
-- **Uploads never overlap.** `flush()` and the timer use the same lock.
+- **Uploads never overlap.** `flush()`, the timer and the upload when the app is no longer in front use the same lock.
 - **Sent entries are removed by key, not position,** because the queue can change during a request.
 - **There is one client per token.** `BasicMixpanel` keeps it, since two would overwrite each other's saved data.
 

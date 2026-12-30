@@ -18,6 +18,7 @@ dependencies:
 ```dart
 import 'package:basic_mixpanel/basic_mixpanel.dart';
 
+WidgetsFlutterBinding.ensureInitialized();
 final Mixpanel mixpanel = await BasicMixpanel.init(
   'YOUR_MIXPANEL_TOKEN',
   trackAutomaticEvents: true,
@@ -40,7 +41,7 @@ Requires iOS 15 and macOS 12 or later.
 
 ## Windows and Linux
 
-Events are saved to disk and uploaded in batches every 60 seconds, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
+Events are saved to disk and uploaded in batches every 60 seconds, when the app is no longer in front, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
 
 Feature flags, automatic events and automatic click capture aren't supported. See [feature parity](docs/feature-parity.md) for the full comparison.
 

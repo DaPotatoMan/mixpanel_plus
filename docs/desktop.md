@@ -6,7 +6,7 @@ Mixpanel has no SDK for these platforms, so the package sends data to its [HTTP 
 
 1. The event gets a timestamp, the current user, your super properties, a unique ID and [details of the app and the computer](feature-parity.md#properties-added-to-every-event).
 2. It is added to a queue and saved to disk. `await track(...)` completes here.
-3. Up to 60 seconds later, the queue is uploaded in batches of 50.
+3. Up to 60 seconds later, or when the app is no longer in front, the queue is uploaded in batches of 50.
 4. Events are removed from the queue once Mixpanel accepts them.
 
 For example, 100 `track()` calls in a row produce 2 requests.
@@ -21,12 +21,13 @@ For example, 100 `track()` calls in a row produce 2 requests.
 | Request timeout | 30 seconds, including retries | Fixed |
 
 - The timer only runs while something is queued.
+- The queue is also uploaded when the app's window loses focus or is minimised, as the official SDK does when an app goes to the background.
 - Data left over from the last run is uploaded at launch, without waiting for the timer.
 - When a queue is full, the oldest entries are dropped.
 
 ### Before the app closes
 
-Nothing is uploaded automatically when the app closes. Unsent events go out at the next launch. To send them sooner, call `flush()`, with a time limit so that a slow connection doesn't keep the app open:
+Nothing is uploaded at the moment the app closes, because it exits before a request could finish. What was tracked since the last upload goes out at the next launch. To send it sooner, call `flush()`, with a time limit so that a slow connection doesn't keep the app open:
 
 ```dart
 await mixpanel.flush().timeout(const Duration(seconds: 3), onTimeout: () {});

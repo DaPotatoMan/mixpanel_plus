@@ -15,7 +15,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | User profiles, including revenue | ✅ |
 | Groups and group profiles | ✅ |
 | Opting in and out | ⚠️ the user's profile isn't deleted |
-| Batching, offline storage, retries | ⚠️ no upload when the app is closed or hidden |
+| Batching, offline storage, retries | ✅ |
 | Properties added to every event | ⚠️ no device model or manufacturer |
 | Automatic events | ❌ |
 | Automatic click capture | ❌ manual calls work |
@@ -101,10 +101,10 @@ mixpanel.optOutTracking();
 | | Official SDK | Windows and Linux |
 |---|---|---|
 | Upload interval | 60 seconds | 60 seconds, set with `uploadInterval` |
-| Upload when the app goes to the background | Yes | No |
+| Upload when the app is no longer in front | Yes | Yes |
 | Unsent events survive a restart | Yes | Yes, uploaded at the next launch |
 
-See [Windows and Linux](desktop.md) for limits and retries.
+A desktop app that is closed exits at once, so nothing is uploaded at that moment. This is the same on macOS. See [Windows and Linux](desktop.md#before-the-app-closes) for how to upload before closing, and for limits and retries.
 
 ### Properties added to every event
 
