@@ -333,7 +333,7 @@ void main() {
   });
 
   group('opting out', () {
-    test('deletes queued data and stops recording, also after a restart', () async {
+    test('deletes queued data and the profile, and stops recording, also after a restart', () async {
       final client = await server.connect();
       await client.identify('user-123');
       await client.track('before');
@@ -350,7 +350,17 @@ void main() {
       await restarted.flush();
 
       expect(server.eventNames, [r'$opt_in', 'after']);
-      expect(server.batches, hasLength(1));
+      expect(server.sentTo('engage').single, allOf(containsPair(r'$distinct_id', 'user-123'), contains(r'$delete')));
+      expect(server.sentTo('groups'), isEmpty);
+    });
+
+    test('sends nothing for a user who was never identified', () async {
+      final client = await server.connect();
+      await client.updatePeople(.set('plan', 'pro'));
+      await client.optOut();
+      await client.flush();
+
+      expect(server.batches, isEmpty);
     });
 
     test('the default only applies until the user chooses', () async {

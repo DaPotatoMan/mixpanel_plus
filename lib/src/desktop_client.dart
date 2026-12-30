@@ -217,12 +217,14 @@ class DesktopClient {
     await _saveUser();
   }
 
-  /// Forgets the user, deletes all queued data and stops recording.
+  /// Forgets the user, deletes all queued data and stops recording. Like the
+  /// official SDK, this also deletes the profile of an identified user.
   Future<void> optOut() async {
+    _queue.clear();
+    if (_user.id != null) unawaited(updatePeople(const .delete()));
     _user
       ..forget()
       ..optedOut = true;
-    _queue.clear();
     await _saveUser();
   }
 

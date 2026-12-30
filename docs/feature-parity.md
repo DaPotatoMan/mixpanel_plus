@@ -14,7 +14,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Users: `identify`, `alias`, `reset`, `getDistinctId` | ⚠️ `alias` differs from iOS and macOS |
 | User profiles, including revenue | ✅ |
 | Groups and group profiles | ✅ |
-| Opting in and out | ⚠️ the user's profile isn't deleted |
+| Opting in and out | ✅ |
 | Batching, offline storage, retries | ✅ |
 | Properties added to every event | ⚠️ no device model or manufacturer |
 | Automatic events | ❌ |
@@ -35,8 +35,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | `identify`, `getDistinctId`, `reset` | ✅ | |
 | `alias` | ⚠️ | Only creates the alias, like Android and as Mixpanel's Flutter docs describe. iOS and macOS also identify the user. |
 | `setGroup`, `addGroup`, `removeGroup`, `getGroup`, `deleteGroup` | ✅ | |
-| `optInTracking`, `hasOptedOutTracking` | ✅ | |
-| `optOutTracking` | ⚠️ | See [Opting out](#opting-out). |
+| `optInTracking`, `optOutTracking`, `hasOptedOutTracking` | ✅ | |
 | `flush` | ✅ | |
 | `setFlushBatchSize` | ✅ | 1 to 50. |
 | `setServerURL`, `setLoggingEnabled`, `setUseIpAddressForGeolocation` | ✅ | Not saved, so call them after each `init`. |
@@ -85,16 +84,6 @@ As in the official SDK, updates made before `identify()` are held until it is ca
 | `uploadInterval` | No effect | ✅ |
 
 ## Differences in detail
-
-### Opting out
-
-Both delete events that haven't been sent, forget the user and stop recording. The Android, iOS and macOS SDKs also delete an identified user's profile from Mixpanel. Windows and Linux don't, because that can't be undone. To delete it, do so before opting out:
-
-```dart
-mixpanel.getPeople().deleteUser();
-await mixpanel.flush();
-mixpanel.optOutTracking();
-```
 
 ### Uploading
 
