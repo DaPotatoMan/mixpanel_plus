@@ -1,12 +1,26 @@
 ## Unreleased
 
+The package now exposes the official `mixpanel_flutter` API on every platform.
+
+**Breaking:**
+
+* Create the client with `await BasicMixpanel.init(token, trackAutomaticEvents: true)`. It returns the official `Mixpanel` class.
+* `MixpanelConfig` is gone. Pass `serverURL` to `init`, and call `setLoggingEnabled(true)` for logging.
+* `setPeopleProp(name, value)` and `setPeopleProps(...)` are now `getPeople().set(name, value)`.
+* `unregisterSuperProperties(...)` is gone. Call `unregisterSuperProperty(name)` for each one.
+* Updated to `mixpanel_flutter` 3.x, which requires iOS 15 and macOS 12.
+* Starting the app no longer opts the user back in to tracking after they opted out.
+
 Windows and Linux:
 
 * Events are now saved to disk and uploaded in batches, every 60 seconds by default. Previously each event was sent on its own and lost if the request failed.
-* Added `MixpanelConfig.uploadInterval`.
 * `flush()` now uploads queued events. Previously it did nothing.
+* The identified user is remembered after a restart.
+* Added timed events, groups, opting out and the remaining profile operations.
+* Profile updates made before `identify()` are held until it is called, like on other platforms.
 * Fixed super properties: they are now added to events. Previously they were written to the user's profile instead.
-* `reset()` now also clears super properties.
+* Fixed `setPeopleProp` sending every value as text. `getPeople().set` keeps numbers and booleans.
+* Anonymous ids now use the official SDK's format. Users who aren't logged in get a new anonymous id once, when they update.
 
 ## 0.0.1
 
