@@ -20,7 +20,7 @@ The [Publish workflow](../.github/workflows/publish.yml) then does this, in orde
 | Step | Stops the release when |
 |---|---|
 | Check the release | The tag isn't the `version` in `pubspec.yaml`, `CHANGELOG.md` has no section for it, the commit isn't on `main`, or a test fails |
-| Publish to pub.dev | pub.dev's own checks find an error or a warning |
+| Publish to pub.dev | pub.dev's own checks find an error or a warning. Skipped when pub.dev already has the version. |
 | Create the GitHub release | Never. It runs last, with the changelog section as its notes. |
 
 **A published version can't be changed or deleted.** pub.dev only lets you retract it for seven days, which hides it from new installs. Fix a mistake with a new version.
@@ -61,6 +61,6 @@ pub.dev can only accept uploads from GitHub for a package that already exists, s
 
 1. Publish the first version from your computer: `flutter pub publish`.
 2. On pub.dev, open the package's **Admin** tab. Under **Automated publishing**, enable publishing from GitHub Actions, with the repository `DaPotatoMan/mixpanel_plus` and the tag pattern `v{{version}}`.
-3. Tag that first version and push the tag, as above. Its Publish run fails at the upload, because the version is already there. That one failure is expected. Create its GitHub release by hand: `gh release create v0.1.0 --notes "First release."`.
+3. Tag that first version and push the tag, as above. The workflow sees that pub.dev already has it, skips the upload and creates the GitHub release.
 
 From the second version on, pushing the tag is all there is to do.
