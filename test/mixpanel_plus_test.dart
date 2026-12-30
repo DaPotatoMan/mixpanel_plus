@@ -1,76 +1,89 @@
+import 'package:checks/checks.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mixpanel_flutter/codec/mixpanel_message_codec.dart';
 import 'package:mixpanel_plus/mixpanel_plus.dart';
 import 'package:mixpanel_plus/src/desktop_mixpanel.dart';
 
-import 'src/test_storage.dart';
+import 'helpers/fake_native_plugin.dart';
+import 'helpers/test_storage.dart';
+import 'helpers/warnings.dart';
 
+// `MixpanelPlus.init` keeps one client per token for as long as the tests of
+// this file run, so every test that gets a desktop client uses its own token.
 void main() {
-  final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
-  const channel = MethodChannel('mixpanel_flutter', StandardMethodCodec(MixpanelMessageCodec()));
-  final nativeCalls = <MethodCall>[];
+  late FakeNativePlugin nativePlugin;
   late List<String> warnings;
 
   setUp(() {
     TestStorage.install();
+    nativePlugin = FakeNativePlugin.install();
     warnings = captureWarnings();
-    nativeCalls.clear();
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      nativeCalls.add(call);
-      return null;
-    });
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
   });
 
-  tearDown(() => debugDefaultTargetPlatformOverride = null);
-
   for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
-    test('uses the desktop client on ${platform.name}', () async {
+    test('${platform.name} gets the desktop client, which never calls the native plugin', () async {
       debugDefaultTargetPlatformOverride = platform;
       final mixpanel = await MixpanelPlus.init(platform.name, trackAutomaticEvents: true, superProperties: {'a': 1});
       await mixpanel.track('opened');
 
-      expect(mixpanel, isA<DesktopMixpanel>());
-      expect(await mixpanel.getSuperProperties(), {'a': 1});
-      expect(nativeCalls, isEmpty);
-      // No plugin answers in a test, and events are tracked without what it would say.
-      expect(warnings, [contains('could not read the app version'), contains('could not read the computer model')]);
+      check(mixpanel).isA<DesktopMixpanel>();
+      check(await mixpanel.getSuperProperties()).isNotNull().deepEquals({'a': 1});
+      check(nativePlugin.calls).isEmpty;
     });
   }
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
-    test('uses the official SDK on ${platform.name}', () async {
+    test('${platform.name} gets the official SDK, with everything that was passed', () async {
       debugDefaultTargetPlatformOverride = platform;
       final mixpanel = await MixpanelPlus.init('token', trackAutomaticEvents: true, superProperties: {'a': 1});
 
-      expect(mixpanel, isNot(isA<DesktopMixpanel>()));
-      expect(nativeCalls.single.method, 'initialize');
-      expect(
-        nativeCalls.single.arguments,
-        allOf(
-          containsPair('token', 'token'),
-          containsPair('trackAutomaticEvents', true),
-          containsPair('optOutTrackingDefault', false),
-          containsPair('superProperties', {'a': 1}),
-          containsPair('config', {'ignore_dnt': true}),
-          containsPair('serverURL', 'https://api-eu.mixpanel.com'),
-        ),
-      );
+      check(mixpanel).isNotA<DesktopMixpanel>();
+      check(nativePlugin.calls.single.method).equals('initialize');
+      check(nativePlugin.calls.single.arguments).isA<Map<dynamic, dynamic>>()
+        ..['token'].equals('token')
+        ..['trackAutomaticEvents'].equals(true)
+        ..['optOutTrackingDefault'].equals(false)
+        ..['superProperties'].isA<Map<dynamic, dynamic>>().deepEquals({'a': 1})
+        ..['config'].isA<Map<dynamic, dynamic>>().deepEquals({'ignore_dnt': true})
+        ..['serverURL'].equals('https://api-eu.mixpanel.com');
     });
   }
 
-  test('the same token shares one desktop instance, even after a failed init', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    await expectLater(
-      MixpanelPlus.init('shared', trackAutomaticEvents: true, superProperties: {'bad': Object()}),
-      throwsA(isA<Error>()),
-    );
-    final [first, second] = await Future.wait([
-      MixpanelPlus.init('shared', trackAutomaticEvents: true),
-      MixpanelPlus.init('shared', trackAutomaticEvents: true),
-    ]);
+  group('on Windows and Linux', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
 
-    expect(first, same(second));
+    test('events are recorded without the app version and computer model when they cannot be read', () async {
+      // No plugin answers for them in a test, as on a computer where reading them fails.
+      await MixpanelPlus.init('no plugins', trackAutomaticEvents: true);
+
+      check(warnings).pairwiseMatches(
+        ['could not read the app version', 'could not read the computer model'],
+        (part) => .it()..contains(part),
+        'contains',
+      );
+    });
+
+    test('the same token gets the same client', () async {
+      final [first, second] = await Future.wait([
+        MixpanelPlus.init('same token', trackAutomaticEvents: true),
+        MixpanelPlus.init('same token', trackAutomaticEvents: true),
+      ]);
+
+      check(first).identicalTo(second);
+    });
+
+    test('super properties passed with a token that has a client are registered on it', () async {
+      final first = await MixpanelPlus.init('registered later', trackAutomaticEvents: true, superProperties: {'a': 1});
+      await MixpanelPlus.init('registered later', trackAutomaticEvents: true, superProperties: {'b': 2});
+
+      check(await first.getSuperProperties()).isNotNull().deepEquals({'a': 1, 'b': 2});
+    });
+
+    test('a super property that cannot be sent fails that call only', () async {
+      await check(MixpanelPlus.init('bad value', trackAutomaticEvents: true, superProperties: {'bad': Object()})).throws<Error>();
+
+      check(await MixpanelPlus.init('bad value', trackAutomaticEvents: true)).isA<DesktopMixpanel>();
+    });
   });
 }

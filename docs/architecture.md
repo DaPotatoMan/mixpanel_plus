@@ -28,14 +28,11 @@ lib/
     ├── desktop_automatic_events.dart  The events nobody asks for: first launch, app updates and sessions.
     └── http_api.dart            What Mixpanel's HTTP API takes: endpoints, profile operations, values.
 test/
-├── mixpanel_plus_test.dart     Which implementation each platform gets.
-├── desktop_mixpanel_test.dart   What each API method sends.
-├── desktop_client_test.dart     Batching, failures, event properties, users, automatic events and opting out.
-├── desktop_storage_test.dart    Restarts, damaged or locked files, and an app that uses Hive too.
-├── src/fake_server.dart         Stands in for Mixpanel and records uploads.
-├── src/test_storage.dart        Gives each test an empty directory to save to.
-└── src/other_copy.dart          Keeps the saved file open, like a second running copy of the app.
+├── *_test.dart                 One file per behaviour: events, identity, uploading, storage and so on.
+└── helpers/                    The app under test, and what stands in for Mixpanel, the disk and native plugins.
 ```
+
+[testing.md](testing.md) lists every test file and says how tests are written.
 
 Each class has one job, and [conventions.md](conventions.md) says how to keep it that way. In short:
 
@@ -45,7 +42,7 @@ Each class has one job, and [conventions.md](conventions.md) says how to keep it
 - `DesktopAutomaticEvents` decides which automatic events happened, and hands them to the client like any other event.
 - `DesktopStorage`, `DesktopUploader` and `DesktopDevice` do the input and output, and know nothing about users or events.
 
-The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used.
+The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used. One file compares them with the installed official SDK.
 
 ## Why subclasses
 
@@ -54,7 +51,7 @@ The official SDK isn't built to be extended with more platforms: it calls its na
 - **Answering those calls on Windows** needs C++ code that passes them back to Dart, and depends on the SDK's internal message format.
 - **Using `implements` instead of `extends`** crashes `MixpanelAutocaptureWidget`, which reads a private field of `Mixpanel`.
 
-The cost is that every public method must be overridden. One that isn't calls the missing plugin and throws a `MissingPluginException`. A test compares our classes with the installed SDK's source to catch this.
+The cost is that every public method must be overridden. One that isn't calls the missing plugin and throws a `MissingPluginException`. A test in `official_sdk_parity_test.dart` compares our classes with the installed SDK's source to catch this.
 
 ## How the client stays consistent
 
@@ -84,5 +81,5 @@ Each token has a [Hive](https://pub.dev/packages/hive_ce) box, `mixpanel_<token>
 
 1. Raise the version in `pubspec.yaml` and run `flutter pub get`.
 2. Run `dart analyze`. Errors in `desktop_mixpanel.dart` mean an official method changed its parameters.
-3. Run `flutter test`. If "overrides every public method of the official classes" fails, override the methods it lists.
+3. Run `flutter test`. If "every public method of the official classes is overridden" fails, override the methods it lists. If another test in `official_sdk_parity_test.dart` fails, the official SDK now treats that call differently, and ours has to follow.
 4. Update [feature-parity.md](feature-parity.md), including the version at the top.

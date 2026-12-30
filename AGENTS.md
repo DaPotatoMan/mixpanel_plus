@@ -5,7 +5,8 @@
 ## Read first
 
 - [docs/architecture.md](docs/architecture.md): what each file does, and the rules that keep the client consistent.
-- [docs/conventions.md](docs/conventions.md): how code, tests and commits are written. Follow it for every change.
+- [docs/conventions.md](docs/conventions.md): how code and commits are written. Follow it for every change.
+- [docs/testing.md](docs/testing.md): where tests go and how they are written. Follow it for every test.
 
 ## Commands
 
@@ -14,6 +15,7 @@ flutter pub get
 dart format .
 dart analyze     # must report no issues
 flutter test
+flutter test --test-randomize-ordering-seed=random   # must pass in any order
 ```
 
 ## Rules that are easy to break

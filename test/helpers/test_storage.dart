@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -29,19 +28,15 @@ class TestStorage extends PathProviderPlatform {
   /// everything in memory, which also works where time is faked.
   bool isAvailable = true;
 
-  /// The file that holds the data of the client with [token].
-  File file([String token = 'token']) => File('${directory.path}/mixpanel_$token.hive');
+  static const _boxName = 'mixpanel_token';
+
+  /// The file that holds the data of the app's client.
+  File get file => File('${directory.path}/$_boxName.hive');
+
+  /// Opens that file like the client does, to put something in it or to see
+  /// what it holds.
+  Future<Box<String>> openBox() => Hive.openBox(_boxName, path: directory.path);
 
   @override
   Future<String?> getApplicationSupportPath() async => isAvailable ? directory.path : null;
-}
-
-/// Collects what clients report about their storage during the current test,
-/// in place of printing it.
-List<String> captureWarnings() {
-  final warnings = <String>[];
-  final originalDebugPrint = debugPrint;
-  debugPrint = (message, {wrapWidth}) => warnings.add(message!);
-  addTearDown(() => debugPrint = originalDebugPrint);
-  return warnings;
 }

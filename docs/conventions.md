@@ -8,6 +8,7 @@ How code is written in this package. For where code goes, see [architecture.md](
 dart format .
 dart analyze     # must report no issues
 flutter test
+flutter test --test-randomize-ordering-seed=random
 ```
 
 - Add a line to `CHANGELOG.md` for anything an app developer can notice.
@@ -135,8 +136,9 @@ A missing key or a wrong type then throws before any field is set, so a damaged 
 
 ## Tests
 
-- Test behaviour through `DesktopMixpanel` or `DesktopClient`, with `FakeServer` in place of Mixpanel and `TestStorage` in place of the app's directory. Internal classes change, behaviour shouldn't.
-- A test name is a sentence about what the package does: "keeps events while offline and sends them later".
-- A restart is `server.connect()` again. It reads the file from disk.
-- Tests that fake the clock run without storage, because a file write never completes there.
-- When you add a test for a fix, break the code once to see the test fail.
+[testing.md](testing.md) says how tests are written. The rules that are broken most easily:
+
+- Test what an app can observe, through `DesktopMixpanel` or `DesktopClient`. Internal classes change, behaviour shouldn't.
+- One behaviour per test, named as a sentence: "keeps events while offline and sends them later".
+- No test waits for real time, and no test depends on another.
+- See every new test fail once, by writing it before the fix or by breaking the code.
