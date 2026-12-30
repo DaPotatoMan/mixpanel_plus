@@ -10,7 +10,7 @@ Add to `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  basic_mixpanel: ^0.0.1
+  basic_mixpanel: ^0.1.0
 ```
 
 ## Usage
