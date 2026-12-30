@@ -48,7 +48,7 @@ class DesktopDevice {
   }
 
   /// The version of this package. A test checks that it matches `pubspec.yaml`.
-  static const libraryVersion = '0.1.0';
+  static const libraryVersion = '0.1.1';
 
   /// What stays the same while the app runs.
   final Json _unchanging;

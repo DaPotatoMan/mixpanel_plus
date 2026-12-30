@@ -2,7 +2,7 @@ name: mixpanel_plus
 description: >-
   Mixpanel's official Flutter SDK on Android, iOS, macOS and web, with the
   same API on Windows and Linux through a Dart client.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/DaPotatoMan/mixpanel_plus
 homepage: https://docs.page/DaPotatoMan/mixpanel_plus
 documentation: https://docs.page/DaPotatoMan/mixpanel_plus

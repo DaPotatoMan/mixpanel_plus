@@ -1,3 +1,7 @@
+## 0.1.1
+
+* The licence file has the standard MIT text, so that pub.dev recognises it. The licence itself is the same.
+
 ## 0.1.0
 
 First release.
