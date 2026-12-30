@@ -1,0 +1,65 @@
+---
+title: Getting started
+description: Mixpanel's official Flutter SDK on Android, iOS, macOS and web, and the same API on Windows and Linux.
+---
+
+`mixpanel_plus` gives a Flutter app one Mixpanel API on every platform.
+
+| Platform | What runs |
+|---|---|
+| Android, iOS, macOS, web | The official [`mixpanel_flutter`](https://pub.dev/packages/mixpanel_flutter) SDK, unchanged |
+| Windows, Linux | The same API, on a Dart client built on Mixpanel's [HTTP API](https://docs.mixpanel.com/reference/track-event) |
+
+## Install
+
+```sh
+flutter pub add mixpanel_plus
+```
+
+Requires Flutter 3.44 or later. The official SDK needs iOS 15 and macOS 12 or later, and has a setup step for web in [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter).
+
+## Create the client
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:mixpanel_plus/mixpanel_plus.dart';
+
+WidgetsFlutterBinding.ensureInitialized();
+final Mixpanel mixpanel = await MixpanelPlus.init(
+  'YOUR_MIXPANEL_TOKEN',
+  trackAutomaticEvents: true,
+);
+```
+
+Use `MixpanelPlus.init` where Mixpanel's docs say `Mixpanel.init`. It returns the official `Mixpanel` class, so everything after this call is the official API and [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter) apply.
+
+## Track
+
+```dart
+await mixpanel.identify('user_123');
+await mixpanel.track('app_opened', properties: {'source': 'push'});
+mixpanel.getPeople().set('plan', 'pro');
+```
+
+## Options
+
+`MixpanelPlus.init` takes the options of `Mixpanel.init` and adds `uploadInterval`. Two defaults differ from the official SDK.
+
+| Option | Default | Notes |
+|---|---|---|
+| `serverURL` | `https://api-eu.mixpanel.com` | Mixpanel's EU server. For US projects, pass `https://api.mixpanel.com`, which is the official SDK's default. |
+| `config` | `{'ignore_dnt': true}` | Web only. The browser's "Do Not Track" setting is ignored unless you pass your own `config`. |
+| `uploadInterval` | 60 seconds | Windows and Linux only. How often queued events are uploaded. |
+| `trackAutomaticEvents` | Required | On Windows and Linux it records the first launch, app updates and sessions. See [automatic events](/feature-parity#automatic-events). |
+| `featureFlags`, `autocaptureOptions` | None | No effect on Windows and Linux. |
+
+On Windows and Linux, a second call with the same token returns the first client.
+
+## On Windows and Linux
+
+Events are saved to disk and uploaded in batches every 60 seconds, when the app is no longer in front, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
+
+Feature flags and automatic click capture aren't supported. Calling them is safe: they do nothing, or return your fallback value.
+
+- [Feature parity](/feature-parity): what works, and what differs from the official SDK.
+- [Windows and Linux](/desktop): how events are stored, uploaded, retried and linked to users.

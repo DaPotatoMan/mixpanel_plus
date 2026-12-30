@@ -2,16 +2,20 @@
 
 Mixpanel's official Flutter SDK, plus support for Windows and Linux.
 
-On Android, iOS, macOS and web you get the official [`mixpanel_flutter`](https://pub.dev/packages/mixpanel_flutter) SDK. On Windows and Linux, which it doesn't support, the same API runs on a Dart client built on Mixpanel's HTTP API.
+| Platform | What runs |
+|---|---|
+| Android, iOS, macOS, web | The official [`mixpanel_flutter`](https://pub.dev/packages/mixpanel_flutter) SDK, unchanged |
+| Windows, Linux | The same API, on a Dart client built on Mixpanel's HTTP API |
+
+**[Read the documentation](https://docs.page/DaPotatoMan/mixpanel_plus)**
 
 ## Install
 
-Add to `pubspec.yaml`:
-
-```yaml
-dependencies:
-  mixpanel_plus: ^0.1.0
+```sh
+flutter pub add mixpanel_plus
 ```
+
+Requires Flutter 3.44, iOS 15 and macOS 12 or later.
 
 ## Usage
 
@@ -37,16 +41,18 @@ await mixpanel.flush();
 - `serverURL` is Mixpanel's EU server, `https://api-eu.mixpanel.com`. For US projects, pass `https://api.mixpanel.com`.
 - `config` ignores the browser's "Do Not Track" setting on web.
 
-Requires Flutter 3.44, iOS 15 and macOS 12 or later.
-
 ## Windows and Linux
 
 Events are saved to disk and uploaded in batches every 60 seconds, when the app is no longer in front, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
 
-Feature flags and automatic click capture aren't supported. See [feature parity](docs/feature-parity.md) for the full comparison.
+Feature flags and automatic click capture aren't supported. Calling them is safe: they do nothing, or return your fallback value.
 
 ## Documentation
 
-- [Feature parity](docs/feature-parity.md)
-- [How Windows and Linux support works](docs/desktop.md)
-- [Architecture](docs/architecture.md), [conventions](docs/conventions.md) and [testing](docs/testing.md), for contributors
+- [Getting started](https://docs.page/DaPotatoMan/mixpanel_plus): installing, creating the client and its options.
+- [Feature parity](https://docs.page/DaPotatoMan/mixpanel_plus/feature-parity): what works on Windows and Linux, and what differs from the official SDK.
+- [Windows and Linux](https://docs.page/DaPotatoMan/mixpanel_plus/desktop): how events are stored, uploaded, retried and linked to users.
+
+## Contributing
+
+Read [architecture](docs/architecture.md), [conventions](docs/conventions.md) and [testing](docs/testing.md) before you change code. Report bugs and ask for features in the [issue tracker](https://github.com/DaPotatoMan/mixpanel_plus/issues).

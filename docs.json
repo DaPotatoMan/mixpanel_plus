@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.page/schema.json",
+  "name": "mixpanel_plus",
+  "description": "Mixpanel's official Flutter SDK, plus support for Windows and Linux.",
+  "sidebar": [
+    {
+      "group": "Using the package",
+      "pages": [
+        { "title": "Getting started", "href": "/" },
+        { "title": "Feature parity", "href": "/feature-parity" },
+        { "title": "Windows and Linux", "href": "/desktop" }
+      ]
+    }
+  ],
+  "anchors": [
+    {
+      "icon": "book",
+      "title": "Mixpanel's Flutter docs",
+      "href": "https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter"
+    }
+  ]
+}

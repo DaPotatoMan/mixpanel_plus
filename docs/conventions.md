@@ -12,7 +12,7 @@ flutter test --test-randomize-ordering-seed=random
 ```
 
 - Add a line to `CHANGELOG.md` for anything an app developer can notice.
-- Update the docs that describe what you changed. `docs/architecture.md` lists every file.
+- Update the docs that describe what you changed. `docs/architecture.md` lists every file, and [Docs](#docs) says which docs are for whom.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), like `fix(desktop): ...`. Mark a breaking change with `!`.
 
 ## Design
@@ -142,3 +142,19 @@ A missing key or a wrong type then throws before any field is set, so a damaged 
 - One behaviour per test, named as a sentence: "keeps events while offline and sends them later".
 - No test waits for real time, and no test depends on another.
 - See every new test fail once, by writing it before the fix or by breaking the code.
+
+## Docs
+
+The docs have two kinds of reader, and each kind is read in a different place.
+
+| Files | For | Read on |
+|---|---|---|
+| `docs/*.mdx` | App developers | The [documentation site](https://docs.page/DaPotatoMan/mixpanel_plus), which [docs.page](https://docs.page) builds from `main` |
+| `docs/architecture.md`, `docs/conventions.md`, `docs/testing.md` | Contributors | The repository |
+
+- **A page of the site is an `.mdx` file.** The site's preview doesn't find `.md` files. In MDX, a `<` or `{` outside code is read as a component, so keep them inside backticks.
+- **A page of the site starts with a `title` and a `description`,** between two `---` lines. The site shows the title, so the page has no `#` heading of its own.
+- **Pages of the site link to each other from the root and without the extension:** `/desktop#users`, not `desktop.mdx#users`. The site can't follow a link to a file.
+- **A new page of the site is added to the sidebar in `docs.json`.** A page that isn't there can only be reached by its address.
+- **Contributor docs link to files,** like `testing.md`, because they are read where the files are.
+- **`README.md` and `CHANGELOG.md` are also shown on pub.dev,** so they link to the site with its full address.

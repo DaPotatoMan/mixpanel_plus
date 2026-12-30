@@ -1,10 +1,13 @@
-# Windows and Linux
+---
+title: Windows and Linux
+description: How events are stored, uploaded, retried and linked to users on Windows and Linux.
+---
 
 Mixpanel has no SDK for these platforms, so the package sends data to its [HTTP API](https://docs.mixpanel.com/reference/track-event) itself.
 
 ## What happens when you track an event
 
-1. The event gets a timestamp, the current user, your super properties, a unique ID and [details of the app and the computer](feature-parity.md#properties-added-to-every-event).
+1. The event gets a timestamp, the current user, your super properties, a unique ID and [details of the app and the computer](/feature-parity#properties-added-to-every-event).
 2. It is added to a queue and saved to disk. `await track(...)` completes here.
 3. Up to 60 seconds later, or when the app is no longer in front, the queue is uploaded in batches of 50.
 4. Events are removed from the queue once Mixpanel accepts them.

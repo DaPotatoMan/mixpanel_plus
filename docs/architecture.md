@@ -30,6 +30,10 @@ lib/
 test/
 ├── *_test.dart                 One file per behaviour: events, identity, uploading, storage and so on.
 └── helpers/                    The app under test, and what stands in for Mixpanel, the disk and native plugins.
+docs.json                       The name and sidebar of the documentation site.
+docs/
+├── index.mdx, feature-parity.mdx, desktop.mdx    The documentation site, for app developers.
+└── architecture.md, conventions.md, testing.md   For contributors, read in the repository.
 ```
 
 [testing.md](testing.md) lists every test file and says how tests are written.
@@ -82,4 +86,4 @@ Each token has a [Hive](https://pub.dev/packages/hive_ce) box, `mixpanel_<token>
 1. Raise the version in `pubspec.yaml` and run `flutter pub get`.
 2. Run `dart analyze`. Errors in `desktop_mixpanel.dart` mean an official method changed its parameters.
 3. Run `flutter test`. If "every public method of the official classes is overridden" fails, override the methods it lists. If another test in `official_sdk_parity_test.dart` fails, the official SDK now treats that call differently, and ours has to follow.
-4. Update [feature-parity.md](feature-parity.md), including the version at the top.
+4. Update [feature-parity.mdx](feature-parity.mdx), including the version at the top.

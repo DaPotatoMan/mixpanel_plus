@@ -4,6 +4,7 @@ description: >-
   same API on Windows and Linux through a Dart client.
 version: 0.1.0
 repository: https://github.com/DaPotatoMan/mixpanel_plus
+documentation: https://docs.page/DaPotatoMan/mixpanel_plus
 topics:
   - analytics
   - mixpanel

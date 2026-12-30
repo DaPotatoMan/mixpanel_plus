@@ -1,4 +1,7 @@
-# Feature parity
+---
+title: Feature parity
+description: What works on Windows and Linux, and what differs from the official SDK.
+---
 
 Compares Windows and Linux with the official SDK, `mixpanel_flutter` 3.2.1. "Official SDK" means its behaviour on Android, iOS and macOS. Web uses Mixpanel's JavaScript library and can differ in ways not listed here.
 
@@ -94,7 +97,7 @@ As in the official SDK, updates made before `identify()` are held until it is ca
 | Upload when the app is no longer in front | Yes | Yes |
 | Unsent events survive a restart | Yes | Yes, uploaded at the next launch |
 
-A desktop app that is closed exits at once, so nothing is uploaded at that moment. This is the same on macOS. See [Windows and Linux](desktop.md#before-the-app-closes) for how to upload before closing, and for limits and retries.
+A desktop app that is closed exits at once, so nothing is uploaded at that moment. This is the same on macOS. See [Windows and Linux](/desktop#before-the-app-closes) for how to upload before closing, and for limits and retries.
 
 ### Properties added to every event
 
