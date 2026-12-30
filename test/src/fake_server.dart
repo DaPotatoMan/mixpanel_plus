@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:http/http.dart';
 import 'package:http/retry.dart';
 
@@ -34,12 +35,11 @@ class DesktopUploader {
   String serverUrl;
   bool useIpForGeolocation = true;
 
-  /// Sends [batch] to [endpoint], which is `track`, `engage` or `groups`.
-  Future<UploadResult> post(String endpoint, List<Map<String, dynamic>> batch) async {
+  Future<UploadResult> post(Endpoint endpoint, List<Json> batch) async {
     try {
       final response = await _http
           .post(
-            Uri.parse('$serverUrl/$endpoint/?verbose=1&ip=${useIpForGeolocation ? 1 : 0}'),
+            Uri.parse('$serverUrl/${endpoint.name}/?verbose=1&ip=${useIpForGeolocation ? 1 : 0}'),
             body: {'data': base64Encode(utf8.encode(jsonEncode(batch)))},
           )
           .timeout(_requestTimeout);
@@ -53,10 +53,10 @@ class DesktopUploader {
         400 || 413 => UploadResult.rejected,
         _ => UploadResult.failed,
       };
-      _log('"$endpoint" upload of ${batch.length} ${result.name} (${response.statusCode}): ${response.body}');
+      _log('"${endpoint.name}" upload of ${batch.length} ${result.name} (${response.statusCode}): ${response.body}');
       return result;
     } catch (error) {
-      _log('"$endpoint" upload failed: $error');
+      _log('"${endpoint.name}" upload failed: $error');
       return .failed;
     }
   }

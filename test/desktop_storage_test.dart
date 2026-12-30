@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
@@ -40,12 +40,8 @@ void main() {
     await client.timeEvent('timed');
     await client.track('first');
     await client.track('second');
-    await client.updatePeople({
-      r'$set': {'plan': 'pro'},
-    });
-    await client.updateGroup('company', 'acme', {
-      r'$set': {'seats': 5},
-    });
+    await client.updatePeople(.set('plan', 'pro'));
+    await client.updateGroup('company', 'acme', .set('seats', 5));
 
     final restarted = await server.connect();
     await restarted.track('timed');
@@ -59,14 +55,14 @@ void main() {
 
   test('events dropped from a full queue stay dropped after a restart', () async {
     final client = await server.connect();
-    await Future.wait([for (var i = 0; i < DesktopClient.maxQueueSize; i++) client.track('event-$i')]);
+    await Future.wait([for (var i = 0; i < DesktopQueue.maxSize; i++) client.track('event-$i')]);
     await Future.wait([for (var i = 0; i < 5; i++) client.track('late-$i')]);
 
     final restarted = await server.connect();
     await restarted.flush();
 
     expect(server.eventNames, [
-      for (var i = 5; i < DesktopClient.maxQueueSize; i++) 'event-$i',
+      for (var i = 5; i < DesktopQueue.maxSize; i++) 'event-$i',
       for (var i = 0; i < 5; i++) 'late-$i',
     ]);
   });
@@ -100,7 +96,7 @@ void main() {
 
   test('removes saved entries it cannot read', () async {
     final box = await Hive.openBox<String>('mixpanel_token', path: storage.directory.path);
-    await box.put(5, 'not json');
+    await box.putAll({5: 'not json', 'other': 'not ours'});
 
     await (await server.connect()).track('opened');
     expect(warnings.single, contains('could not read saved data'));
@@ -111,6 +107,28 @@ void main() {
 
     expect(warnings, isEmpty);
     expect(server.eventNames, ['opened']);
+    await Hive.close();
+    expect((await Hive.openBox<String>('mixpanel_token', path: storage.directory.path)).keys, ['state']);
+  });
+
+  test('takes nothing from a saved user that is only partly readable', () async {
+    final box = await Hive.openBox<String>('mixpanel_token', path: storage.directory.path);
+    await box.put(
+      'state',
+      jsonEncode({
+        'deviceId': 'saved-device',
+        'userId': 'saved-user',
+        'optedOut': true,
+        'superProperties': <String, dynamic>{},
+        'timedEvents': {'timed': 'not a number'},
+        'heldPeopleUpdates': <dynamic>[],
+      }),
+    );
+
+    final client = await server.connect();
+
+    expect(client.distinctId, allOf(startsWith(r'$device:'), isNot(contains('saved-device'))));
+    expect(client.hasOptedOut, isFalse);
   });
 
   test('keeps events in memory while another copy of the app has the file open', () async {

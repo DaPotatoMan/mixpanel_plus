@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 
 /// The official [Mixpanel] API, backed by [DesktopClient].
@@ -104,9 +105,7 @@ class DesktopMixpanel extends Mixpanel {
 
   @override
   void deleteGroup(String groupKey, dynamic groupID) {
-    if (_isValid('deleteGroup', groupKey)) {
-      unawaited(_client.updateGroup(groupKey, groupID, {r'$delete': <String, dynamic>{}}));
-    }
+    if (_isValid('deleteGroup', groupKey)) unawaited(_client.updateGroup(groupKey, groupID, const .delete()));
   }
 
   /// The current user's groups are stored as a super property, so that they are
@@ -164,39 +163,25 @@ class DesktopPeople extends People {
   final DesktopClient _client;
 
   @override
-  void set(String prop, dynamic to) => _update('set', prop, {
-    r'$set': {prop: to},
-  });
+  void set(String prop, dynamic to) => _update('set', prop, .set(prop, to));
 
   @override
-  void setOnce(String prop, dynamic to) => _update('setOnce', prop, {
-    r'$set_once': {prop: to},
-  });
+  void setOnce(String prop, dynamic to) => _update('setOnce', prop, .setOnce(prop, to));
 
   @override
-  void increment(String prop, double by) => _update('increment', prop, {
-    r'$add': {prop: by},
-  });
+  void increment(String prop, double by) => _update('increment', prop, .add(prop, by));
 
   @override
-  void append(String name, dynamic value) => _update('append', name, {
-    r'$append': {name: value},
-  });
+  void append(String name, dynamic value) => _update('append', name, .append(name, value));
 
   @override
-  void union(String name, List<dynamic> value) => _update('union', name, {
-    r'$union': {name: value},
-  });
+  void union(String name, List<dynamic> value) => _update('union', name, .union(name, value));
 
   @override
-  void remove(String name, dynamic value) => _update('remove', name, {
-    r'$remove': {name: value},
-  });
+  void remove(String name, dynamic value) => _update('remove', name, .remove(name, value));
 
   @override
-  void unset(String name) => _update('unset', name, {
-    r'$unset': [name],
-  });
+  void unset(String name) => _update('unset', name, .unset(name));
 
   @override
   void trackCharge(double amount, {Map<String, dynamic>? properties}) =>
@@ -206,9 +191,9 @@ class DesktopPeople extends People {
   void clearCharges() => set(r'$transactions', const <dynamic>[]);
 
   @override
-  void deleteUser() => unawaited(_client.updatePeople({r'$delete': <String, dynamic>{}}));
+  void deleteUser() => unawaited(_client.updatePeople(const .delete()));
 
-  void _update(String method, String prop, Json operation) {
+  void _update(String method, String prop, ProfileOperation operation) {
     if (_isValid('people $method', prop)) unawaited(_client.updatePeople(operation));
   }
 }
@@ -221,31 +206,21 @@ class DesktopGroup extends MixpanelGroup {
   final dynamic _groupId;
 
   @override
-  void set(String prop, String to) => _update('set', prop, {
-    r'$set': {prop: to},
-  });
+  void set(String prop, String to) => _update('set', prop, .set(prop, to));
 
   @override
-  void setOnce(String prop, String to) => _update('setOnce', prop, {
-    r'$set_once': {prop: to},
-  });
+  void setOnce(String prop, String to) => _update('setOnce', prop, .setOnce(prop, to));
 
   @override
-  void unset(String prop) => _update('unset', prop, {
-    r'$unset': [prop],
-  });
+  void unset(String prop) => _update('unset', prop, .unset(prop));
 
   @override
-  void remove(String name, dynamic value) => _update('remove', name, {
-    r'$remove': {name: value},
-  });
+  void remove(String name, dynamic value) => _update('remove', name, .remove(name, value));
 
   @override
-  void union(String name, List<dynamic> value) => _update('union', name, {
-    r'$union': {name: value},
-  });
+  void union(String name, List<dynamic> value) => _update('union', name, .union(name, value));
 
-  void _update(String method, String prop, Json operation) {
+  void _update(String method, String prop, ProfileOperation operation) {
     if (_isValid('group $method', prop)) unawaited(_client.updateGroup(_groupKey, _groupId, operation));
   }
 }

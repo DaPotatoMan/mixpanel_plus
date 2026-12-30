@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
@@ -88,10 +89,10 @@ void main() {
 
     test('drops the oldest events once the queue is full', () async {
       final client = await server.connect();
-      await Future.wait([for (var i = 0; i < DesktopClient.maxQueueSize + 5; i++) client.track('event-$i')]);
+      await Future.wait([for (var i = 0; i < DesktopQueue.maxSize + 5; i++) client.track('event-$i')]);
       await client.flush();
 
-      expect(server.eventNames, hasLength(DesktopClient.maxQueueSize));
+      expect(server.eventNames, hasLength(DesktopQueue.maxSize));
       expect(server.eventNames.first, 'event-5');
     });
   });
@@ -255,9 +256,7 @@ void main() {
 
     test('profile updates wait until the user is known', () async {
       final client = await server.connect();
-      await client.updatePeople({
-        r'$set': {'plan': 'pro'},
-      });
+      await client.updatePeople(.set('plan', 'pro'));
       await client.flush();
       expect(server.batches, isEmpty);
 
@@ -298,8 +297,8 @@ void main() {
       expect(restarted.hasOptedOut, isTrue);
       expect(restarted.distinctId, isNot('user-123'));
       await restarted.track('during');
-      await restarted.updatePeople({r'$delete': <String, dynamic>{}});
-      await restarted.updateGroup('company', 'acme', {r'$delete': <String, dynamic>{}});
+      await restarted.updatePeople(const .delete());
+      await restarted.updateGroup('company', 'acme', const .delete());
       await restarted.optIn();
       await restarted.track('after');
       await restarted.flush();

@@ -1,14 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 
+import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:basic_mixpanel/src/desktop_storage.dart';
 import 'package:basic_mixpanel/src/desktop_uploader.dart';
+import 'package:basic_mixpanel/src/desktop_user.dart';
+import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
-
-typedef Json = Map<String, dynamic>;
 
 /// Mixpanel client for platforms without a native SDK, built on the HTTP API.
 ///
@@ -18,8 +18,9 @@ typedef Json = Map<String, dynamic>;
 /// Methods change state synchronously, so calls take effect in order even when
 /// they aren't awaited. The returned futures complete once the change is saved.
 ///
-/// This class decides what is recorded and when it is sent. It reaches the disk
-/// through [DesktopStorage] and the network through [DesktopUploader].
+/// This class decides what is recorded and when it is sent. [DesktopUser] and
+/// [DesktopQueue] hold its state, [DesktopStorage] saves it and
+/// [DesktopUploader] sends it.
 class DesktopClient {
   DesktopClient._({
     required this.token,
@@ -30,8 +31,12 @@ class DesktopClient {
     _uploader = DesktopUploader(client, serverUrl: serverUrl, log: _log);
     _storage = DesktopStorage(
       token,
-      encode: _encode,
-      keys: () => [_stateKey, for (final queue in _queues.values) ...queue.keys],
+      encode: (key) => switch (key) {
+        int() => _queue.encode(key),
+        _userKey => _user.encode(),
+        _ => null,
+      },
+      keys: () => [_userKey, ..._queue.keys],
       log: _log,
     );
   }
@@ -53,30 +58,31 @@ class DesktopClient {
     await instance._storage.open();
     instance
       .._restore()
-      .._optedOut ??= optOutByDefault;
-    await instance._saveState();
+      .._user.optedOut ??= optOutByDefault;
+    await instance._saveUser();
 
     // Don't wait for the timer, or an app that is only ever open briefly would
     // never upload anything.
-    if (instance._hasPending) unawaited(instance.flush());
+    if (instance._queue.isNotEmpty) unawaited(instance.flush());
     return instance;
   }
 
   static const maxBatchSize = 50;
-
-  /// Oldest entries are dropped beyond this, so a long offline period can't
-  /// grow storage forever. Applies to each kind of data separately.
-  static const maxQueueSize = 1000;
-
   static const _uuid = Uuid();
 
-  /// The storage key of everything that is saved but not queued.
-  static const _stateKey = 'state';
+  /// The storage key of [_user]. Queued entries have number keys.
+  static const _userKey = 'state';
 
   final String token;
   final Duration uploadInterval;
   late final DesktopUploader _uploader;
   late final DesktopStorage _storage;
+
+  final _user = DesktopUser();
+  late final _queue = DesktopQueue(onChanged: _storage.markChanged);
+
+  Timer? _uploadTimer;
+  final _uploadLock = Lock();
 
   String get serverUrl => _uploader.serverUrl;
   set serverUrl(String value) => _uploader.serverUrl = value;
@@ -87,42 +93,20 @@ class DesktopClient {
   int get batchSize => _batchSize;
   set batchSize(int value) => _batchSize = value.clamp(1, maxBatchSize);
 
-  // Saved state.
-  String _deviceId = _uuid.v4();
-  String? _userId;
-  bool? _optedOut;
-  final Json _superProperties = {};
+  bool get hasOptedOut => _user.optedOut ?? false;
+  String get distinctId => _user.distinctId;
+  Json get superProperties => {..._user.superProperties};
 
-  /// Start times from [timeEvent], in milliseconds since epoch.
-  final Json _timedEvents = {};
-
-  /// Profile updates made before [identify], when it isn't known yet whose
-  /// profile they belong to.
-  final List<Json> _heldPeopleUpdates = [];
-
-  /// Data waiting to be uploaded, by API endpoint. Each entry has its own key
-  /// in storage, and keys only grow, so they also give the order.
-  final Map<String, Map<int, Json>> _queues = {'track': {}, 'engage': {}, 'groups': {}};
-  int _nextKey = 0;
-
-  Timer? _uploadTimer;
-  final _uploadLock = Lock();
-
-  bool get _hasPending => _queues.values.any((queue) => queue.isNotEmpty);
   int get _now => DateTime.now().millisecondsSinceEpoch;
-
-  bool get hasOptedOut => _optedOut ?? false;
-  String get distinctId => _userId ?? '\$device:$_deviceId';
-  Json get superProperties => {..._superProperties};
 
   /// Queues an event.
   Future<void> track(String event, [Json? properties]) async {
     if (hasOptedOut) return;
 
-    final eventProperties = _toJson(properties);
+    final eventProperties = sendable(properties);
     final now = _now;
-    final startedAt = _timedEvents.remove(event) as int?;
-    _enqueue('track', {
+    final startedAt = _user.timedEvents.remove(event);
+    _enqueue(.track, {
       'event': event,
       'properties': {
         'mp_lib': 'flutter',
@@ -131,123 +115,109 @@ class DesktopClient {
         r'$insert_id': _uuid.v4(),
         'token': token,
         'time': now,
-        'distinct_id': distinctId,
-        r'$device_id': _deviceId,
-        r'$user_id': ?_userId,
+        ..._user.eventOwner,
         if (startedAt != null) r'$duration': (now - startedAt) / 1000,
-        ..._superProperties,
+        ..._user.superProperties,
         ...eventProperties,
       },
     });
-    if (startedAt != null) _storage.markChanged(_stateKey);
+    if (startedAt != null) _storage.markChanged(_userKey);
     await _storage.save();
   }
 
   /// Makes [id] the current user, and links their anonymous activity to them.
   Future<void> identify(String id) async {
-    if (hasOptedOut || id == _userId) return;
+    if (hasOptedOut || id == _user.id) return;
 
     final previousId = distinctId;
-    _userId = id;
+    _user.id = id;
     unawaited(track(r'$identify', {r'$anon_distinct_id': previousId}));
 
-    for (final update in _heldPeopleUpdates) {
-      _enqueue('engage', {...update, ..._profileOwner});
+    for (final update in _user.heldUpdates) {
+      _enqueue(.engage, {...update, ..._user.profileOwner});
     }
-    _heldPeopleUpdates.clear();
-    await _saveState();
+    _user.heldUpdates.clear();
+    await _saveUser();
   }
 
-  /// Queues a profile update, e.g. `{r'$set': {'plan': 'pro'}}`.
-  Future<void> updatePeople(Json operation) async {
+  /// Queues a change to the user's profile.
+  Future<void> updatePeople(ProfileOperation operation) async {
     if (hasOptedOut) return;
 
-    final update = {r'$token': token, r'$time': _now, ..._toJson(operation)};
-    if (_userId == null) {
-      _heldPeopleUpdates.add(update);
-      if (_heldPeopleUpdates.length > maxQueueSize) _heldPeopleUpdates.removeAt(0);
-      await _saveState();
+    final update = {r'$token': token, r'$time': _now, ...sendable(operation.json)};
+    if (_user.id == null) {
+      _user.hold(update);
+      await _saveUser();
     } else {
-      _enqueue('engage', {...update, ..._profileOwner});
+      _enqueue(.engage, {...update, ..._user.profileOwner});
       await _storage.save();
     }
   }
 
-  Json get _profileOwner => {r'$distinct_id': distinctId, r'$user_id': _userId, r'$device_id': _deviceId};
-
-  /// Queues an update of a group's profile.
-  Future<void> updateGroup(String groupKey, dynamic groupId, Json operation) async {
+  /// Queues a change to a group's profile.
+  Future<void> updateGroup(String groupKey, dynamic groupId, ProfileOperation operation) async {
     if (hasOptedOut) return;
 
-    _enqueue('groups', {
+    _enqueue(.groups, {
       r'$token': token,
       r'$time': _now,
-      ..._toJson({r'$group_key': groupKey, r'$group_id': groupId, ...operation}),
+      ...sendable({r'$group_key': groupKey, r'$group_id': groupId, ...operation.json}),
     });
     await _storage.save();
   }
 
   Future<void> registerSuperProperties(Json properties) async {
-    _superProperties.addAll(_toJson(properties));
-    await _saveState();
+    _user.superProperties.addAll(sendable(properties));
+    await _saveUser();
   }
 
   Future<void> registerSuperPropertiesOnce(Json properties) async {
-    _toJson(properties).forEach((key, value) => _superProperties.putIfAbsent(key, () => value));
-    await _saveState();
+    sendable(properties).forEach((key, value) => _user.superProperties.putIfAbsent(key, () => value));
+    await _saveUser();
   }
 
   Future<void> unregisterSuperProperty(String name) async {
-    _superProperties.remove(name);
-    await _saveState();
+    _user.superProperties.remove(name);
+    await _saveUser();
   }
 
   Future<void> clearSuperProperties() async {
-    _superProperties.clear();
-    await _saveState();
+    _user.superProperties.clear();
+    await _saveUser();
   }
 
   Future<void> timeEvent(String event) async {
     if (hasOptedOut) return;
-    _timedEvents[event] = _now;
-    await _saveState();
+    _user.timedEvents[event] = _now;
+    await _saveUser();
   }
 
   /// Seconds since [timeEvent] was called for [event], or 0 if it wasn't.
   double elapsedTime(String event) {
-    final startedAt = _timedEvents[event] as int?;
+    final startedAt = _user.timedEvents[event];
     return startedAt == null ? 0 : (_now - startedAt) / 1000;
   }
 
   /// Forgets the user. Queued data is still uploaded, since it already carries
   /// the identity it was recorded with.
   Future<void> reset() async {
-    _forgetUser();
-    await _saveState();
+    _user.forget();
+    await _saveUser();
   }
 
   /// Forgets the user, deletes all queued data and stops recording.
   Future<void> optOut() async {
-    _forgetUser();
-    for (final queue in _queues.values) {
-      _remove(queue, queue.keys.toList());
-    }
-    _optedOut = true;
-    await _saveState();
+    _user
+      ..forget()
+      ..optedOut = true;
+    _queue.clear();
+    await _saveUser();
   }
 
   Future<void> optIn() async {
-    _optedOut = false;
-    _storage.markChanged(_stateKey);
+    _user.optedOut = false;
+    _storage.markChanged(_userKey);
     await track(r'$opt_in');
-  }
-
-  void _forgetUser() {
-    _deviceId = _uuid.v4();
-    _userId = null;
-    _superProperties.clear();
-    _timedEvents.clear();
-    _heldPeopleUpdates.clear();
   }
 
   /// Uploads everything that is queued. Data that can't be delivered is kept.
@@ -256,74 +226,54 @@ class DesktopClient {
       _uploadTimer?.cancel();
       _uploadTimer = null;
 
-      for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
-        if (!await _upload(endpoint, queue)) break;
+      for (final endpoint in Endpoint.values) {
+        if (!await _upload(endpoint)) break;
       }
     });
     _scheduleUpload();
   }
 
-  void _enqueue(String endpoint, Json data) {
-    final queue = _queues[endpoint]!;
-    queue[_nextKey] = data;
-    _storage.markChanged(_nextKey++);
-    if (queue.length > maxQueueSize) _remove(queue, [queue.keys.first]);
+  void _enqueue(Endpoint endpoint, Json data) {
+    _queue.add(endpoint, data);
     _scheduleUpload();
   }
 
-  void _remove(Map<int, Json> queue, List<int> keys) {
-    keys
-      ..forEach(queue.remove)
-      ..forEach(_storage.markChanged);
-  }
-
   void _scheduleUpload() {
-    if (_hasPending) _uploadTimer ??= Timer(uploadInterval, () => unawaited(flush()));
+    if (_queue.isNotEmpty) _uploadTimer ??= Timer(uploadInterval, () => unawaited(flush()));
   }
 
-  /// Returns `false` if Mixpanel is unavailable and [queue] still has data.
-  Future<bool> _upload(String endpoint, Map<int, Json> queue) async {
+  /// Returns `false` if Mixpanel is unavailable and [endpoint] still has data.
+  Future<bool> _upload(Endpoint endpoint) async {
     var batchSize = _batchSize;
 
-    while (queue.isNotEmpty) {
-      final keys = queue.keys.take(batchSize).toList();
-      final result = await _uploader.post(endpoint, [for (final key in keys) queue[key]!]);
+    while (true) {
+      final batch = _queue.oldest(endpoint, batchSize);
+      if (batch.isEmpty) return true;
+      final result = await _uploader.post(endpoint, [...batch.values]);
 
       if (result == .failed) return false;
-      if (result == .rejected && keys.length > 1) {
+      if (result == .rejected && batch.length > 1) {
         // Narrow it down, so one bad entry doesn't take valid ones with it.
-        batchSize = keys.length ~/ 2;
+        batchSize = batch.length ~/ 2;
         continue;
       }
       if (result == .rejected) {
-        _log('dropped a rejected "$endpoint" entry');
+        _log('dropped a rejected "${endpoint.name}" entry');
         batchSize = _batchSize;
       }
 
-      // The queue may have changed during the request, so don't rely on position.
-      _remove(queue, keys);
+      _queue.remove(endpoint, batch.keys);
       await _storage.save();
     }
-    return true;
   }
 
   void _restore() {
     try {
-      // Number keys come first and in order, so each queue is filled in the
+      // Number keys come first and in order, so the queue is filled in the
       // order it was saved in.
       for (final MapEntry(:key, :value) in _storage.read().entries) {
-        final saved = jsonDecode(value) as Json;
-        if (key is int) {
-          _queues[saved['endpoint']]![key] = saved['data'] as Json;
-          _nextKey = key + 1;
-        } else if (key == _stateKey) {
-          _deviceId = saved['deviceId'] as String;
-          _userId = saved['userId'] as String?;
-          _optedOut = saved['optedOut'] as bool;
-          _superProperties.addAll(saved['superProperties'] as Json);
-          _timedEvents.addAll(saved['timedEvents'] as Json);
-          _heldPeopleUpdates.addAll((saved['heldPeopleUpdates'] as List<dynamic>).cast());
-        }
+        if (key is int) _queue.restore(key, value);
+        if (key == _userKey) _user.restore(value);
       }
     } catch (error) {
       debugPrint('Mixpanel: could not read saved data: $error');
@@ -331,50 +281,13 @@ class DesktopClient {
     }
   }
 
-  /// What storage should hold for [key], or `null` if that entry is gone.
-  ///
-  /// Values are JSON text, because Hive would return a map as
-  /// `Map<dynamic, dynamic>`.
-  String? _encode(Object key) {
-    if (key == _stateKey) {
-      return jsonEncode({
-        'deviceId': _deviceId,
-        'userId': _userId,
-        'optedOut': hasOptedOut,
-        'superProperties': _superProperties,
-        'timedEvents': _timedEvents,
-        'heldPeopleUpdates': _heldPeopleUpdates,
-      });
-    }
-    for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
-      if (queue[key] case final data?) return jsonEncode({'endpoint': endpoint, 'data': data});
-    }
-    return null;
-  }
-
-  /// Saves a change to anything other than the queues.
-  Future<void> _saveState() {
-    _storage.markChanged(_stateKey);
+  /// Saves a change to [_user]. Changes to [_queue] report themselves.
+  Future<void> _saveUser() {
+    _storage.markChanged(_userKey);
     return _storage.save();
   }
 
   void _log(String message) {
     if (loggingEnabled) debugPrint('Mixpanel: $message');
   }
-
-  /// Copies [data], so later changes by the caller have no effect. Throws here
-  /// if a value can't be sent, rather than when the whole queue is saved.
-  static Json _toJson(Json? data) =>
-      jsonDecode(
-            jsonEncode(
-              data ?? const <String, dynamic>{},
-              toEncodable: (value) => switch (value) {
-                // Mixpanel's date format: UTC, without fractions or a suffix.
-                DateTime() => value.toUtc().toIso8601String().substring(0, 19),
-                Uri() => value.toString(),
-                _ => throw JsonUnsupportedObjectError(value),
-              },
-            ),
-          )
-          as Json;
 }
