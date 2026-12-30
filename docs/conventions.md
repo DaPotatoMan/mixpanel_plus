@@ -11,7 +11,7 @@ flutter test
 flutter test --test-randomize-ordering-seed=random
 ```
 
-- Add a line to `CHANGELOG.md` for anything an app developer can notice.
+- Add a line to `CHANGELOG.md` for anything an app developer can notice. If its top version is already published, start the next one as [releasing.md](releasing.md#between-releases) says.
 - Update the docs that describe what you changed. `docs/architecture.md` lists every file, and [Docs](#docs) says which docs are for whom.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), like `fix(desktop): ...`. Mark a breaking change with `!`.
 
@@ -150,7 +150,7 @@ The docs have two kinds of reader, and each kind is read in a different place.
 | Files | For | Read on |
 |---|---|---|
 | `docs/*.mdx` | App developers | The [documentation site](https://docs.page/DaPotatoMan/mixpanel_plus), which [docs.page](https://docs.page) builds from `main` |
-| `docs/architecture.md`, `docs/conventions.md`, `docs/testing.md` | Contributors | The repository |
+| `docs/architecture.md`, `docs/conventions.md`, `docs/testing.md`, `docs/releasing.md` | Contributors | The repository |
 
 - **A page of the site is an `.mdx` file.** The site's preview doesn't find `.md` files. In MDX, a `<` or `{` outside code is read as a component, so keep them inside backticks.
 - **A page of the site starts with a `title` and a `description`,** between two `---` lines. The site shows the title, so the page has no `#` heading of its own.

@@ -55,4 +55,4 @@ Feature flags and automatic click capture aren't supported. Calling them is safe
 
 ## Contributing
 
-Read [architecture](docs/architecture.md), [conventions](docs/conventions.md) and [testing](docs/testing.md) before you change code. Report bugs and ask for features in the [issue tracker](https://github.com/DaPotatoMan/mixpanel_plus/issues).
+Read [architecture](docs/architecture.md), [conventions](docs/conventions.md) and [testing](docs/testing.md) before you change code. [Releasing](docs/releasing.md) says how a version is published. Report bugs and ask for features in the [issue tracker](https://github.com/DaPotatoMan/mixpanel_plus/issues).
