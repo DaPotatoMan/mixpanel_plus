@@ -36,7 +36,13 @@ void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
     test('${platform.name} gets the official SDK, with everything that was passed', () async {
       debugDefaultTargetPlatformOverride = platform;
-      final mixpanel = await MixpanelPlus.init('token', trackAutomaticEvents: true, superProperties: {'a': 1});
+      final mixpanel = await MixpanelPlus.init(
+        'token',
+        trackAutomaticEvents: true,
+        superProperties: {'a': 1},
+        config: {'ignore_dnt': true},
+        serverURL: 'https://api-eu.mixpanel.com',
+      );
 
       check(mixpanel).isNotA<DesktopMixpanel>();
       check(nativePlugin.calls.single.method).equals('initialize');
@@ -49,6 +55,15 @@ void main() {
         ..['serverURL'].equals('https://api-eu.mixpanel.com');
     });
   }
+
+  test('the official SDK gets no server and no config that the app did not pass', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await MixpanelPlus.init('token', trackAutomaticEvents: true);
+
+    check(nativePlugin.calls.single.arguments).isA<Map<dynamic, dynamic>>()
+      ..['config'].isNull
+      ..not(.it()..containsKey('serverURL'));
+  });
 
   group('on Windows and Linux', () {
     setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);

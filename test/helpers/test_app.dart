@@ -40,6 +40,7 @@ class TestApp {
     bool optOutByDefault = false,
     bool trackAutomaticEvents = false,
     Json superProperties = const {},
+    String? serverUrl = 'https://example.com',
   }) async {
     // Otherwise the new client would get the open box, without reading the file.
     await Hive.close();
@@ -62,7 +63,7 @@ class TestApp {
     );
     return DesktopClient.load(
       token: 'token',
-      serverUrl: 'https://example.com',
+      serverUrl: serverUrl,
       uploadInterval: uploadInterval,
       optOutByDefault: optOutByDefault,
       trackAutomaticEvents: trackAutomaticEvents,

@@ -43,15 +43,14 @@ mixpanel.getPeople().set('plan', 'pro');
 
 ## Options
 
-`MixpanelPlus.init` takes the options of `Mixpanel.init` and adds `uploadInterval`. Two defaults differ from the official SDK.
+`MixpanelPlus.init` takes the options of `Mixpanel.init`, with the same defaults, and adds `uploadInterval`.
 
 | Option | Default | Notes |
 |---|---|---|
-| `serverURL` | `https://api-eu.mixpanel.com` | Mixpanel's EU server. For US projects, pass `https://api.mixpanel.com`, which is the official SDK's default. |
-| `config` | `{'ignore_dnt': true}` | Web only. The browser's "Do Not Track" setting is ignored unless you pass your own `config`. |
-| `uploadInterval` | 60 seconds | Windows and Linux only. How often queued events are uploaded. |
 | `trackAutomaticEvents` | Required | On Windows and Linux it records the first launch, app updates and sessions. See [automatic events](/feature-parity#automatic-events). |
-| `featureFlags`, `autocaptureOptions` | None | No effect on Windows and Linux. |
+| `serverURL` | `https://api.mixpanel.com` | Mixpanel's US server. For a project with EU data residency, pass `https://api-eu.mixpanel.com`. |
+| `uploadInterval` | 60 seconds | Windows and Linux only. How often queued events are uploaded. |
+| `config`, `featureFlags`, `autocaptureOptions` | None | No effect on Windows and Linux. |
 
 On Windows and Linux, a second call with the same token returns the first client.
 

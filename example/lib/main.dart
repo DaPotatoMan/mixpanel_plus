@@ -25,8 +25,8 @@ Future<void> main() async {
   final mixpanel = await MixpanelPlus.init(
     token,
     trackAutomaticEvents: true,
-    // The default is Mixpanel's EU server. For a US project, add:
-    // serverURL: 'https://api.mixpanel.com',
+    // For a project with EU data residency, add:
+    // serverURL: 'https://api-eu.mixpanel.com',
   );
   // Prints every upload to the console.
   mixpanel.setLoggingEnabled(true);

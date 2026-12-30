@@ -125,6 +125,14 @@ void main() {
   });
 
   group('settings', () {
+    test("uploads go to Mixpanel's US server when the app names no server", () async {
+      final client = await app.launch(serverUrl: null);
+      await client.track('opened');
+      await client.flush();
+
+      check(app.server.requests.single.url.toString()).equals('https://api.mixpanel.com/track/?verbose=1&ip=1');
+    });
+
     test('setServerURL changes where uploads go', () async {
       final mixpanel = DesktopMixpanel(await app.launch())..setServerURL('https://proxy.example.com');
       await mixpanel.track('opened');

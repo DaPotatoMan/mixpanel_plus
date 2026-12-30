@@ -29,7 +29,7 @@ import 'package:uuid/uuid.dart';
 class DesktopClient {
   DesktopClient._({
     required this.token,
-    required String serverUrl,
+    required String? serverUrl,
     required this.uploadInterval,
     required Client client,
     required this._device,
@@ -55,7 +55,7 @@ class DesktopClient {
   /// recorded, like the official SDK does.
   static Future<DesktopClient> load({
     required String token,
-    required String serverUrl,
+    String? serverUrl,
     Duration uploadInterval = const Duration(seconds: 60),
     bool optOutByDefault = false,
     bool trackAutomaticEvents = false,

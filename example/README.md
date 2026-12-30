@@ -10,7 +10,7 @@ Pass the token of a Mixpanel project you can look at:
 flutter run -d windows --dart-define=MIXPANEL_TOKEN=<your token>
 ```
 
-Use `-d linux` on Linux. The app sends to Mixpanel's EU server, so a US project needs the `serverURL` line in `main.dart`.
+Use `-d linux` on Linux. A project with EU data residency needs the `serverURL` line in `main.dart`.
 
 Every upload is printed to the console. In Mixpanel, the events appear under **Events** within about a minute.
 

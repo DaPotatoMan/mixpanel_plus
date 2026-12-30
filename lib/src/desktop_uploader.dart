@@ -17,14 +17,18 @@ enum UploadResult {
 
 /// Sends data to Mixpanel's HTTP API, and tells what became of it.
 class DesktopUploader {
-  DesktopUploader(Client client, {required this.serverUrl, required this._log})
-    : _http = RetryClient(
+  DesktopUploader(Client client, {required this._log, String? serverUrl})
+    : serverUrl = serverUrl ?? defaultServerUrl,
+      _http = RetryClient(
         client,
         retries: 2,
         when: (response) => response.statusCode == 429 || response.statusCode >= 500,
         // Mixpanel asks for a backoff that starts at 2s, with jitter.
         delay: (attempt) => Duration(seconds: 2 << attempt, milliseconds: Random().nextInt(1000)),
       );
+
+  /// Where the official SDK sends data when the app names no server.
+  static const defaultServerUrl = 'https://api.mixpanel.com';
 
   static const _requestTimeout = Duration(seconds: 30);
 

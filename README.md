@@ -36,10 +36,7 @@ await mixpanel.flush();
 
 `Mixpanel` is the official class, so [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter) apply, including the setup steps for web. Only the way you create it differs: use `MixpanelPlus.init` instead of `Mixpanel.init`.
 
-`MixpanelPlus.init` takes the same options, with two different defaults:
-
-- `serverURL` is Mixpanel's EU server, `https://api-eu.mixpanel.com`. For US projects, pass `https://api.mixpanel.com`.
-- `config` ignores the browser's "Do Not Track" setting on web.
+`MixpanelPlus.init` takes the same options with the same defaults. It adds one, `uploadInterval`, for how often Windows and Linux upload.
 
 ## Windows and Linux
 

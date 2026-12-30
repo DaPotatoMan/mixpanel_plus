@@ -12,10 +12,8 @@ abstract final class MixpanelPlus {
 
   /// Like [Mixpanel.init], with support for Windows and Linux.
   ///
-  /// Differs from [Mixpanel.init] in its defaults: [serverURL] is Mixpanel's EU
-  /// server, and [config] ignores the browser's "Do Not Track" setting.
-  ///
-  /// [uploadInterval] is how often queued events are sent on Windows and Linux.
+  /// Takes the options of [Mixpanel.init] with the same defaults, and adds
+  /// [uploadInterval]: how often queued events are sent on Windows and Linux.
   /// [trackAutomaticEvents] records the first launch, app updates and sessions
   /// there. [config], [featureFlags] and [autocaptureOptions] have no effect
   /// there. Later calls with the same [token] return the first instance on
@@ -25,9 +23,9 @@ abstract final class MixpanelPlus {
     required bool trackAutomaticEvents,
     bool optOutTrackingDefault = false,
     Map<String, dynamic>? superProperties,
-    Map<String, dynamic>? config = const {'ignore_dnt': true},
+    Map<String, dynamic>? config,
     FeatureFlagsConfig? featureFlags,
-    String serverURL = 'https://api-eu.mixpanel.com',
+    String? serverURL,
     AutocaptureOptions? autocaptureOptions,
     Duration uploadInterval = const Duration(seconds: 60),
   }) {
