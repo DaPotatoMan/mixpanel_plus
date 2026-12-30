@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:basic_mixpanel/src/http_api.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 /// The data waiting to be uploaded, oldest first.
 ///

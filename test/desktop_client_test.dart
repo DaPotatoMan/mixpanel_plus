@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:basic_mixpanel/src/desktop_client.dart';
-import 'package:basic_mixpanel/src/desktop_device.dart';
-import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
+import 'package:mixpanel_plus/src/desktop_client.dart';
+import 'package:mixpanel_plus/src/desktop_device.dart';
+import 'package:mixpanel_plus/src/desktop_queue.dart';
 
 import 'src/fake_server.dart';
 import 'src/test_storage.dart';

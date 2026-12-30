@@ -1,9 +1,9 @@
 # Architecture
 
-`BasicMixpanel.init` returns the official SDK where it has a native implementation, and our own on Windows and Linux. Both are the official `Mixpanel` type, so apps don't need to know which one they have.
+`MixpanelPlus.init` returns the official SDK where it has a native implementation, and our own on Windows and Linux. Both are the official `Mixpanel` type, so apps don't need to know which one they have.
 
 ```text
-BasicMixpanel.init
+MixpanelPlus.init
 ├── Android, iOS, macOS, web ── Mixpanel (mixpanel_flutter)
 └── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUser, DesktopQueue   its state
                                                                   ├─ DesktopStorage ──────────── a file on disk
@@ -16,7 +16,7 @@ BasicMixpanel.init
 
 ```text
 lib/
-├── basic_mixpanel.dart          Picks the implementation. Re-exports the official API.
+├── mixpanel_plus.dart          Picks the implementation. Re-exports the official API.
 └── src/
     ├── desktop_mixpanel.dart    The official API: Mixpanel, People, groups, flags, autocapture.
     ├── desktop_client.dart      What is recorded, and when it is uploaded.
@@ -28,7 +28,7 @@ lib/
     ├── desktop_automatic_events.dart  The events nobody asks for: first launch, app updates and sessions.
     └── http_api.dart            What Mixpanel's HTTP API takes: endpoints, profile operations, values.
 test/
-├── basic_mixpanel_test.dart     Which implementation each platform gets.
+├── mixpanel_plus_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
 ├── desktop_client_test.dart     Batching, failures, event properties, users, automatic events and opting out.
 ├── desktop_storage_test.dart    Restarts, damaged or locked files, and an app that uses Hive too.
@@ -62,7 +62,7 @@ The cost is that every public method must be overridden. One that isn't calls th
 - **Saves share one write** when many happen at once, and never overlap.
 - **Uploads never overlap.** `flush()`, the timer and the upload when the app is no longer in front use the same lock.
 - **Sent entries are removed by key, not position,** because the queue can change during a request.
-- **There is one client per token.** `BasicMixpanel` keeps it, since two would overwrite each other's saved data.
+- **There is one client per token.** `MixpanelPlus` keeps it, since two would overwrite each other's saved data.
 
 ## Storage
 

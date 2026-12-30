@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
+import 'package:mixpanel_plus/src/desktop_queue.dart';
 
 import 'src/fake_server.dart';
 import 'src/test_storage.dart';

@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
+import 'package:mixpanel_plus/src/desktop_mixpanel.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 import 'src/fake_server.dart';
 import 'src/test_storage.dart';

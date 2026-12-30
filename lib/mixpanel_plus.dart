@@ -1,13 +1,13 @@
-import 'package:basic_mixpanel/src/desktop_client.dart';
-import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
+import 'package:mixpanel_plus/src/desktop_client.dart';
+import 'package:mixpanel_plus/src/desktop_mixpanel.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 export 'package:mixpanel_flutter/mixpanel_flutter.dart';
 
 /// Creates [Mixpanel] instances that also work on Windows and Linux.
-abstract final class BasicMixpanel {
+abstract final class MixpanelPlus {
   static final _desktopInstances = <String, Future<Mixpanel>>{};
 
   /// Like [Mixpanel.init], with support for Windows and Linux.

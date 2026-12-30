@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:basic_mixpanel/src/desktop_queue.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
+import 'package:mixpanel_plus/src/desktop_queue.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 import 'package:uuid/uuid.dart';
 
 /// Who the recorded data belongs to, and what is remembered about them.

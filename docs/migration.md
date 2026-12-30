@@ -1,6 +1,6 @@
-# Migrating from 0.0.2
+# Migrating from `basic_mixpanel` 0.0.2
 
-The package now uses the official `Mixpanel` class instead of its own.
+The package is now called `mixpanel_plus`, and uses the official `Mixpanel` class instead of its own.
 
 ## Requirements
 
@@ -10,8 +10,10 @@ iOS 15 and macOS 12 or later, because of `mixpanel_flutter` 3.x.
 
 | Before | After |
 |---|---|
-| `Mixpanel.init(token)` | `await BasicMixpanel.init(token, trackAutomaticEvents: true)` |
-| `MixpanelConfig(serverUrl: url)` | `BasicMixpanel.init(..., serverURL: url)` |
+| `basic_mixpanel` in `pubspec.yaml` | `mixpanel_plus` |
+| `import 'package:basic_mixpanel/basic_mixpanel.dart';` | `import 'package:mixpanel_plus/mixpanel_plus.dart';` |
+| `Mixpanel.init(token)` | `await MixpanelPlus.init(token, trackAutomaticEvents: true)` |
+| `MixpanelConfig(serverUrl: url)` | `MixpanelPlus.init(..., serverURL: url)` |
 | `MixpanelConfig(logging: true)` | `mixpanel.setLoggingEnabled(true)` |
 | `setPeopleProp('plan', 'pro')` | `getPeople().set('plan', 'pro')` |
 | `setPeopleProps({...})` | `getPeople().set(...)` for each property |

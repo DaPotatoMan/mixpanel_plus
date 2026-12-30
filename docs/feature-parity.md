@@ -74,7 +74,7 @@ As in the official SDK, updates made before `identify()` are held until it is ca
 | `areFlagsReady` | ❌ | `false` |
 | `loadFlags`, `updateContext` | ❌ | Nothing |
 
-### `BasicMixpanel.init`
+### `MixpanelPlus.init`
 
 | Option | Android, iOS, macOS, web | Windows and Linux |
 |---|---|---|
@@ -101,7 +101,7 @@ A desktop app that is closed exits at once, so nothing is uploaded at that momen
 | Property | Windows and Linux |
 |---|---|
 | `mp_lib` | `flutter` |
-| `$lib_version` | The version of `basic_mixpanel`. The official SDK sends the version of `mixpanel_flutter`. |
+| `$lib_version` | The version of `mixpanel_plus`. The official SDK sends the version of `mixpanel_flutter`. |
 | `$os` | `Windows` or `Linux` |
 | `$os_version` | The system's own description, like `"Windows 11 Pro" 10.0 (Build 26100)` |
 | `$app_version_string`, `$app_build_number` | From the `version` in your app's `pubspec.yaml` |

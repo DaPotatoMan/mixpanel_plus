@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:http/http.dart';
 import 'package:http/retry.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 enum UploadResult {
   accepted,

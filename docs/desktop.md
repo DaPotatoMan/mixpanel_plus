@@ -15,7 +15,7 @@ For example, 100 `track()` calls in a row produce 2 requests.
 
 | Setting | Value | Change it with |
 |---|---|---|
-| Upload interval | 60 seconds | `BasicMixpanel.init(uploadInterval: ...)` |
+| Upload interval | 60 seconds | `MixpanelPlus.init(uploadInterval: ...)` |
 | Batch size | 50, the maximum | `setFlushBatchSize` |
 | Queue size | 1,000 each for events, user profiles and group profiles | Fixed |
 | Request timeout | 30 seconds, including retries | Fixed |

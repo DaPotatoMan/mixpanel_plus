@@ -12,7 +12,7 @@ class TestStorage extends PathProviderPlatform {
 
   /// Starts the current test with an empty directory, deleted when it ends.
   factory TestStorage.install() {
-    final storage = TestStorage._(Directory.systemTemp.createTempSync('basic_mixpanel_'));
+    final storage = TestStorage._(Directory.systemTemp.createTempSync('mixpanel_plus_'));
     PathProviderPlatform.instance = storage;
     addTearDown(() async {
       // Stops saves that the test didn't wait for from opening the box again.

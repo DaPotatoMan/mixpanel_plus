@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:basic_mixpanel/src/desktop_automatic_events.dart';
-import 'package:basic_mixpanel/src/desktop_device.dart';
-import 'package:basic_mixpanel/src/desktop_queue.dart';
-import 'package:basic_mixpanel/src/desktop_storage.dart';
-import 'package:basic_mixpanel/src/desktop_uploader.dart';
-import 'package:basic_mixpanel/src/desktop_user.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart';
+import 'package:mixpanel_plus/src/desktop_automatic_events.dart';
+import 'package:mixpanel_plus/src/desktop_device.dart';
+import 'package:mixpanel_plus/src/desktop_queue.dart';
+import 'package:mixpanel_plus/src/desktop_storage.dart';
+import 'package:mixpanel_plus/src/desktop_uploader.dart';
+import 'package:mixpanel_plus/src/desktop_user.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 

@@ -1,9 +1,9 @@
-import 'package:basic_mixpanel/basic_mixpanel.dart';
-import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mixpanel_flutter/codec/mixpanel_message_codec.dart';
+import 'package:mixpanel_plus/mixpanel_plus.dart';
+import 'package:mixpanel_plus/src/desktop_mixpanel.dart';
 
 import 'src/test_storage.dart';
 
@@ -28,7 +28,7 @@ void main() {
   for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
     test('uses the desktop client on ${platform.name}', () async {
       debugDefaultTargetPlatformOverride = platform;
-      final mixpanel = await BasicMixpanel.init(platform.name, trackAutomaticEvents: true, superProperties: {'a': 1});
+      final mixpanel = await MixpanelPlus.init(platform.name, trackAutomaticEvents: true, superProperties: {'a': 1});
       await mixpanel.track('opened');
 
       expect(mixpanel, isA<DesktopMixpanel>());
@@ -42,7 +42,7 @@ void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
     test('uses the official SDK on ${platform.name}', () async {
       debugDefaultTargetPlatformOverride = platform;
-      final mixpanel = await BasicMixpanel.init('token', trackAutomaticEvents: true, superProperties: {'a': 1});
+      final mixpanel = await MixpanelPlus.init('token', trackAutomaticEvents: true, superProperties: {'a': 1});
 
       expect(mixpanel, isNot(isA<DesktopMixpanel>()));
       expect(nativeCalls.single.method, 'initialize');
@@ -63,12 +63,12 @@ void main() {
   test('the same token shares one desktop instance, even after a failed init', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     await expectLater(
-      BasicMixpanel.init('shared', trackAutomaticEvents: true, superProperties: {'bad': Object()}),
+      MixpanelPlus.init('shared', trackAutomaticEvents: true, superProperties: {'bad': Object()}),
       throwsA(isA<Error>()),
     );
     final [first, second] = await Future.wait([
-      BasicMixpanel.init('shared', trackAutomaticEvents: true),
-      BasicMixpanel.init('shared', trackAutomaticEvents: true),
+      MixpanelPlus.init('shared', trackAutomaticEvents: true),
+      MixpanelPlus.init('shared', trackAutomaticEvents: true),
     ]);
 
     expect(first, same(second));

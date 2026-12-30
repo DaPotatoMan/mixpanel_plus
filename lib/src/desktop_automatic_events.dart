@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:basic_mixpanel/src/desktop_user.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:clock/clock.dart';
+import 'package:mixpanel_plus/src/desktop_user.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 /// Records what the official SDK records without being asked: the first
 /// launch, app updates and sessions.

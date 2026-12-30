@@ -1,4 +1,4 @@
-# basic_mixpanel
+# mixpanel_plus
 
 Mixpanel's official Flutter SDK, plus support for Windows and Linux.
 
@@ -10,16 +10,16 @@ Add to `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  basic_mixpanel: ^0.1.0
+  mixpanel_plus: ^0.1.0
 ```
 
 ## Usage
 
 ```dart
-import 'package:basic_mixpanel/basic_mixpanel.dart';
+import 'package:mixpanel_plus/mixpanel_plus.dart';
 
 WidgetsFlutterBinding.ensureInitialized();
-final Mixpanel mixpanel = await BasicMixpanel.init(
+final Mixpanel mixpanel = await MixpanelPlus.init(
   'YOUR_MIXPANEL_TOKEN',
   trackAutomaticEvents: true,
 );
@@ -30,9 +30,9 @@ mixpanel.getPeople().set('plan', 'pro');
 await mixpanel.flush();
 ```
 
-`Mixpanel` is the official class, so [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter) apply, including the setup steps for web. Only the way you create it differs: use `BasicMixpanel.init` instead of `Mixpanel.init`.
+`Mixpanel` is the official class, so [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter) apply, including the setup steps for web. Only the way you create it differs: use `MixpanelPlus.init` instead of `Mixpanel.init`.
 
-`BasicMixpanel.init` takes the same options, with two different defaults:
+`MixpanelPlus.init` takes the same options, with two different defaults:
 
 - `serverURL` is Mixpanel's EU server, `https://api-eu.mixpanel.com`. For US projects, pass `https://api.mixpanel.com`.
 - `config` ignores the browser's "Do Not Track" setting on web.
@@ -49,5 +49,5 @@ Feature flags and automatic click capture aren't supported. See [feature parity]
 
 - [Feature parity](docs/feature-parity.md)
 - [How Windows and Linux support works](docs/desktop.md)
-- [Migrating from 0.0.2](docs/migration.md)
+- [Migrating from `basic_mixpanel` 0.0.2](docs/migration.md)
 - [Architecture](docs/architecture.md) and [conventions](docs/conventions.md), for contributors

@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_device_info_plus/flutter_device_info_plus.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// What every event says about the app, this library and the computer, under

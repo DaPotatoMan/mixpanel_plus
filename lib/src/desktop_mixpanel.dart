@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
-import 'package:basic_mixpanel/src/desktop_client.dart';
-import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
+import 'package:mixpanel_plus/src/desktop_client.dart';
+import 'package:mixpanel_plus/src/http_api.dart';
 
 /// The official [Mixpanel] API, backed by [DesktopClient].
 ///
