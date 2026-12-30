@@ -45,13 +45,19 @@ class DesktopClient {
   }
 
   /// Creates a client with the state saved by the last run.
+  ///
+  /// [superProperties] are registered before the automatic events are
+  /// recorded, like the official SDK does.
   static Future<DesktopClient> load({
     required String token,
     required String serverUrl,
     Duration uploadInterval = const Duration(seconds: 60),
     bool optOutByDefault = false,
+    bool trackAutomaticEvents = false,
+    Json superProperties = const {},
     Client? client,
   }) async {
+    final properties = sendable(superProperties);
     final instance = DesktopClient._(
       token: token,
       serverUrl: serverUrl,
@@ -60,9 +66,12 @@ class DesktopClient {
       device: await DesktopDevice.load(),
     );
     await instance._storage.open();
+    final isFirstLaunch = instance._storage.isNew;
     instance
       .._restore()
-      .._user.optedOut ??= optOutByDefault;
+      .._user.optedOut ??= optOutByDefault
+      .._user.superProperties.addAll(properties)
+      .._recordLaunch(isFirst: isFirstLaunch, trackEvents: trackAutomaticEvents);
     await instance._saveUser();
 
     // Don't wait for the timer, or an app that is only ever open briefly would
@@ -246,6 +255,25 @@ class DesktopClient {
     _scheduleUpload();
   }
 
+  /// Records the official SDK's automatic events about a launch, if
+  /// [trackEvents] asks for them.
+  void _recordLaunch({required bool isFirst, required bool trackEvents}) {
+    final (current, newest) = (_device.appVersion, _user.appVersion);
+    final isUpdate = current != null && newest != null && _isLater(current, newest);
+    // Remembered also without the events, so that turning them on later
+    // doesn't report an update from long ago.
+    if (current != null && (newest == null || isUpdate)) _user.appVersion = current;
+    if (!trackEvents) return;
+
+    if (isFirst) {
+      // The profile is told too, like on iOS and macOS.
+      final now = DateTime.now();
+      unawaited(track(r'$ae_first_open', {r'$ae_first_app_open_date': now}));
+      unawaited(updatePeople(.setOnce(r'$ae_first_app_open_date', now)));
+    }
+    if (isUpdate) unawaited(track(r'$ae_updated', {r'$ae_updated_version': current}));
+  }
+
   void _enqueue(Endpoint endpoint, Json data) {
     _queue.add(endpoint, data);
     _scheduleUpload();
@@ -303,4 +331,18 @@ class DesktopClient {
   void _log(String message) {
     if (loggingEnabled) debugPrint('Mixpanel: $message');
   }
+}
+
+/// Whether [version] comes after [other]. Their parts are compared as numbers,
+/// so 1.10.0 comes after 1.9.0.
+bool _isLater(String version, String other) {
+  final (parts, otherParts) = (version.split('.'), other.split('.'));
+  for (final (i, part) in parts.indexed.take(otherParts.length)) {
+    final order = switch ((int.tryParse(part), int.tryParse(otherParts[i]))) {
+      (final number?, final otherNumber?) => number.compareTo(otherNumber),
+      _ => part.compareTo(otherParts[i]),
+    };
+    if (order != 0) return order > 0;
+  }
+  return parts.length > otherParts.length;
 }

@@ -53,6 +53,10 @@ class DesktopStorage {
     }
   }
 
+  /// Whether nothing was ever saved here, as when the app runs for the first
+  /// time. `false` when storage is unavailable, because it can't be known then.
+  bool get isNew => _box?.isEmpty ?? false;
+
   /// The saved entries. Number keys come first and in order.
   Map<dynamic, String> read() => _box?.toMap() ?? {};
 

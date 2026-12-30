@@ -19,6 +19,10 @@ class DesktopUser {
   /// `null` until the app's default or the user decides.
   bool? optedOut;
 
+  /// The newest version of the app that has run here, or `null` if none was
+  /// ever read.
+  String? appVersion;
+
   final Json superProperties = {};
 
   /// When each timed event was started, in milliseconds since epoch.
@@ -42,8 +46,8 @@ class DesktopUser {
     if (heldUpdates.length > DesktopQueue.maxSize) heldUpdates.removeAt(0);
   }
 
-  /// Starts over as a new anonymous user. The opt-out choice is kept, because
-  /// it was made for this installation.
+  /// Starts over as a new anonymous user. The opt-out choice and the app's
+  /// version are kept, because they belong to this installation.
   void forget() {
     deviceId = _uuid.v4();
     id = null;
@@ -57,6 +61,7 @@ class DesktopUser {
     'deviceId': deviceId,
     'userId': id,
     'optedOut': optedOut ?? false,
+    'appVersion': appVersion,
     'superProperties': superProperties,
     'timedEvents': timedEvents,
     'heldPeopleUpdates': heldUpdates,
@@ -69,6 +74,7 @@ class DesktopUser {
       'deviceId': deviceId as String,
       'userId': id as String?,
       'optedOut': optedOut as bool,
+      'appVersion': appVersion as String?,
       'superProperties': superProperties as Json,
       'timedEvents': timedEvents as Json,
       'heldPeopleUpdates': heldUpdates as List<dynamic>,
@@ -80,6 +86,7 @@ class DesktopUser {
     this.deviceId = deviceId;
     this.id = id;
     this.optedOut = optedOut;
+    this.appVersion = appVersion;
     this.superProperties.addAll(superProperties);
     this.timedEvents.addAll(startTimes);
     this.heldUpdates.addAll(updates);

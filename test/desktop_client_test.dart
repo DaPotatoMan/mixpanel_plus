@@ -350,6 +350,46 @@ void main() {
     });
   });
 
+  group('automatic events', () {
+    test('records the first launch once, with the super properties of that launch', () async {
+      final client = await server.connect(trackAutomaticEvents: true, superProperties: {'channel': 'beta'});
+      await client.identify('user-123');
+      await client.flush();
+      await (await server.connect(trackAutomaticEvents: true)).flush();
+
+      expect(server.eventNames, [r'$ae_first_open', r'$identify']);
+      expect(server.eventProperties.first, allOf(contains(r'$ae_first_app_open_date'), containsPair('channel', 'beta')));
+      expect(server.sentTo('engage').single[r'$set_once'], contains(r'$ae_first_app_open_date'));
+    });
+
+    test('records an update when the app has a later version than ever before', () async {
+      for (final version in ['1.9.0', '1.10.0', '1.10.0', '1.9.0', '1.10.0']) {
+        server.appVersion = version;
+        await (await server.connect(trackAutomaticEvents: true)).flush();
+      }
+
+      expect(server.eventNames, [r'$ae_first_open', r'$ae_updated']);
+      expect(server.eventProperties.last, containsPair(r'$ae_updated_version', '1.10.0'));
+    });
+
+    test('records none unless asked to, and remembers the version anyway', () async {
+      await (await server.connect()).flush();
+      server.appVersion = '2.0.0';
+      await (await server.connect()).flush();
+      await (await server.connect(trackAutomaticEvents: true)).flush();
+
+      expect(server.batches, isEmpty);
+    });
+
+    test("doesn't take a launch for the first when nothing can be saved", () async {
+      storage.isAvailable = false;
+      captureWarnings();
+      await (await server.connect(trackAutomaticEvents: true)).flush();
+
+      expect(server.batches, isEmpty);
+    });
+  });
+
   group('opting out', () {
     test('deletes queued data and the profile, and stops recording, also after a restart', () async {
       final client = await server.connect();

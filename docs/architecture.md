@@ -19,7 +19,7 @@ lib/
 └── src/
     ├── desktop_mixpanel.dart    The official API: Mixpanel, People, groups, flags, autocapture.
     ├── desktop_client.dart      What is recorded, and when it is uploaded.
-    ├── desktop_user.dart        The user: IDs, opt-out choice, super properties, timers, held updates.
+    ├── desktop_user.dart        The user: IDs, opt-out choice, app version, super properties, timers, held updates.
     ├── desktop_queue.dart       What is waiting to be uploaded, in order and within its limit.
     ├── desktop_storage.dart     The saved file: opening, repairing and writing changes.
     ├── desktop_uploader.dart    One request to Mixpanel: retries, timeout and what the answer means.
@@ -28,7 +28,7 @@ lib/
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
-├── desktop_client_test.dart     Batching, failures, event properties, users and opting out.
+├── desktop_client_test.dart     Batching, failures, event properties, users, automatic events and opting out.
 ├── desktop_storage_test.dart    Restarts, damaged or locked files, and an app that uses Hive too.
 ├── src/fake_server.dart         Stands in for Mixpanel and records uploads.
 ├── src/test_storage.dart        Gives each test an empty directory to save to.

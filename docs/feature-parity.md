@@ -17,7 +17,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Opting in and out | ✅ |
 | Batching, offline storage, retries | ✅ |
 | Properties added to every event | ⚠️ no carrier or radio |
-| Automatic events | ❌ |
+| Automatic events | ⚠️ the first launch and app updates only |
 | Automatic click capture | ❌ manual calls work |
 | Feature flags | ❌ fallback values only |
 | Session replay event forwarding | ❌ |
@@ -79,7 +79,8 @@ As in the official SDK, updates made before `identify()` are held until it is ca
 | Option | Android, iOS, macOS, web | Windows and Linux |
 |---|---|---|
 | `serverURL`, `superProperties`, `optOutTrackingDefault` | ✅ | ✅ |
-| `trackAutomaticEvents`, `featureFlags`, `autocaptureOptions` | ✅ | No effect |
+| `trackAutomaticEvents` | ✅ | ⚠️ The first launch and app updates only |
+| `featureFlags`, `autocaptureOptions` | ✅ | No effect |
 | `config` | Web only | No effect |
 | `uploadInterval` | No effect | ✅ |
 
@@ -122,7 +123,16 @@ The official SDK also adds properties such as `$android_app_version` or `$ios_ap
 
 ### Automatic events
 
-With `trackAutomaticEvents`, the official SDK records events such as the first app open, app updates and sessions. Windows and Linux don't record any, so track the ones you need yourself.
+With `trackAutomaticEvents`, the official SDK records the events below. Track the ones Windows and Linux don't record yourself.
+
+| Event | Windows and Linux |
+|---|---|
+| `$ae_first_open` | ✅ Recorded at the first launch, which is when nothing has been saved yet. Like iOS and macOS, it also sets `$ae_first_app_open_date` once on the user's profile. |
+| `$ae_updated` | ✅ Recorded when the `version` in your app's `pubspec.yaml` is later than at any earlier launch, with the new one as `$ae_updated_version`. |
+| `$ae_session` | ❌ |
+| `$ae_crashed` on Android, `$ae_iap` on iOS | ❌ |
+
+Both are recorded during `init`, after its `superProperties` are registered, and uploaded right away. Nothing is recorded for a user who has opted out. An app that turns `trackAutomaticEvents` on later doesn't get `$ae_first_open` for its existing users.
 
 ### Session replay event forwarding
 

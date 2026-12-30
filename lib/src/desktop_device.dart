@@ -56,6 +56,9 @@ class DesktopDevice {
   /// `null` if the computer couldn't be read.
   NetworkInfo? _network;
 
+  /// `null` if the app's version couldn't be read.
+  String? get appVersion => _unchanging[r'$app_version_string'] as String?;
+
   /// The screen is read every time, because the engine may not have reported
   /// it yet when the app starts. Its size is in logical pixels, like on iOS
   /// and macOS.

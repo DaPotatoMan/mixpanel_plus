@@ -21,6 +21,9 @@ class FakeServer {
   /// What the computer says it is connected through.
   String network = 'wifi';
 
+  /// The version of the app that [connect] starts.
+  String appVersion = '1.4.0';
+
   /// Everything sent to [endpoint].
   List<Json> sentTo(String endpoint) => [
     for (final (i, request) in requests.indexed)
@@ -38,6 +41,8 @@ class FakeServer {
   Future<DesktopClient> connect({
     Duration uploadInterval = const Duration(seconds: 60),
     bool optOutByDefault = false,
+    bool trackAutomaticEvents = false,
+    Json superProperties = const {},
   }) async {
     // Otherwise the new client would get the open box, without reading the file.
     await Hive.close();
@@ -46,7 +51,7 @@ class FakeServer {
     PackageInfo.setMockInitialValues(
       appName: 'Example',
       packageName: 'com.example.app',
-      version: '1.4.0',
+      version: appVersion,
       buildNumber: '7',
       buildSignature: '',
     );
@@ -64,6 +69,8 @@ class FakeServer {
       serverUrl: 'https://example.com',
       uploadInterval: uploadInterval,
       optOutByDefault: optOutByDefault,
+      trackAutomaticEvents: trackAutomaticEvents,
+      superProperties: superProperties,
       client: MockClient((request) async {
         final data = utf8.decode(base64Decode(request.bodyFields['data']!));
         final batch = (jsonDecode(data) as List<dynamic>).cast<Json>();

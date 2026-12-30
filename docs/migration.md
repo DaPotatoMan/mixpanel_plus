@@ -33,3 +33,4 @@ On Windows and Linux:
 - **Profile updates wait for `identify()`.** Previously they created profiles for anonymous users.
 - **Users who aren't logged in get a new anonymous ID once**, so they are counted as new users after the update.
 - **Users stay logged in after a restart.** Call `reset()` when they log out.
+- **With `trackAutomaticEvents: true`, every existing user sends `$ae_first_open` once** after the update, because nothing the earlier version saved is read.
