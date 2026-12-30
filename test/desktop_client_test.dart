@@ -372,7 +372,7 @@ void main() {
       expect(server.eventProperties.last, containsPair(r'$ae_updated_version', '1.10.0'));
     });
 
-    test('records none unless asked to, and remembers the version anyway', () async {
+    test('records no launch or update unless asked to', () async {
       await (await server.connect()).flush();
       server.appVersion = '2.0.0';
       await (await server.connect()).flush();

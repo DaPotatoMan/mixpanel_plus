@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:basic_mixpanel/src/desktop_automatic_events.dart';
 import 'package:basic_mixpanel/src/desktop_device.dart';
 import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:basic_mixpanel/src/desktop_storage.dart';
@@ -22,7 +23,8 @@ import 'package:uuid/uuid.dart';
 ///
 /// This class decides what is recorded and when it is sent. [DesktopUser] and
 /// [DesktopQueue] hold its state, [DesktopStorage] saves it, [DesktopUploader]
-/// sends it and [DesktopDevice] describes where it was recorded.
+/// sends it, [DesktopDevice] describes where it was recorded and
+/// [DesktopAutomaticEvents] adds what the official SDK records by itself.
 class DesktopClient {
   DesktopClient._({
     required this.token,
@@ -30,7 +32,9 @@ class DesktopClient {
     required this.uploadInterval,
     required Client client,
     required this._device,
+    required bool trackAutomaticEvents,
   }) {
+    if (trackAutomaticEvents) _automaticEvents = DesktopAutomaticEvents(track: track, updatePeople: updatePeople);
     _uploader = DesktopUploader(client, serverUrl: serverUrl, log: _log);
     _storage = DesktopStorage(
       token,
@@ -64,6 +68,7 @@ class DesktopClient {
       uploadInterval: uploadInterval,
       client: client ?? Client(),
       device: await DesktopDevice.load(),
+      trackAutomaticEvents: trackAutomaticEvents,
     );
     await instance._storage.open();
     final isFirstLaunch = instance._storage.isNew;
@@ -71,19 +76,19 @@ class DesktopClient {
       .._restore()
       .._user.optedOut ??= optOutByDefault
       .._user.superProperties.addAll(properties)
-      .._recordLaunch(isFirst: isFirstLaunch, trackEvents: trackAutomaticEvents);
+      .._automaticEvents?.appStarted(
+        isFirstLaunch: isFirstLaunch,
+        appVersion: instance._device.appVersion,
+        user: instance._user,
+      );
     await instance._saveUser();
 
     // Don't wait for the timer, or an app that is only ever open briefly would
     // never upload anything.
     if (instance._queue.isNotEmpty) unawaited(instance.flush());
 
-    // Like the official SDK, upload when the app is no longer in front, because
-    // it may be closed before the timer runs. When it comes back, the computer
-    // may be on another network. The binding keeps the listener.
-    AppLifecycleListener(
-      onStateChange: (state) => unawaited(state == .resumed ? instance._device.refresh() : instance.flush()),
-    );
+    // The binding keeps the listener.
+    AppLifecycleListener(onStateChange: instance._onAppStateChanged);
     return instance;
   }
 
@@ -96,6 +101,9 @@ class DesktopClient {
   final String token;
   final Duration uploadInterval;
   final DesktopDevice _device;
+
+  /// `null` unless the app asked for automatic events.
+  DesktopAutomaticEvents? _automaticEvents;
   late final DesktopUploader _uploader;
   late final DesktopStorage _storage;
 
@@ -255,23 +263,15 @@ class DesktopClient {
     _scheduleUpload();
   }
 
-  /// Records the official SDK's automatic events about a launch, if
-  /// [trackEvents] asks for them.
-  void _recordLaunch({required bool isFirst, required bool trackEvents}) {
-    final (current, newest) = (_device.appVersion, _user.appVersion);
-    final isUpdate = current != null && newest != null && _isLater(current, newest);
-    // Remembered also without the events, so that turning them on later
-    // doesn't report an update from long ago.
-    if (current != null && (newest == null || isUpdate)) _user.appVersion = current;
-    if (!trackEvents) return;
-
-    if (isFirst) {
-      // The profile is told too, like on iOS and macOS.
-      final now = DateTime.now();
-      unawaited(track(r'$ae_first_open', {r'$ae_first_app_open_date': now}));
-      unawaited(updatePeople(.setOnce(r'$ae_first_app_open_date', now)));
+  void _onAppStateChanged(AppLifecycleState state) {
+    if (state == .resumed) {
+      // The computer may be on another network by now.
+      unawaited(_device.refresh());
+    } else {
+      // Like the official SDK, because the app may be closed before the timer
+      // runs.
+      unawaited(flush());
     }
-    if (isUpdate) unawaited(track(r'$ae_updated', {r'$ae_updated_version': current}));
   }
 
   void _enqueue(Endpoint endpoint, Json data) {
@@ -331,18 +331,4 @@ class DesktopClient {
   void _log(String message) {
     if (loggingEnabled) debugPrint('Mixpanel: $message');
   }
-}
-
-/// Whether [version] comes after [other]. Their parts are compared as numbers,
-/// so 1.10.0 comes after 1.9.0.
-bool _isLater(String version, String other) {
-  final (parts, otherParts) = (version.split('.'), other.split('.'));
-  for (final (i, part) in parts.indexed.take(otherParts.length)) {
-    final order = switch ((int.tryParse(part), int.tryParse(otherParts[i]))) {
-      (final number?, final otherNumber?) => number.compareTo(otherNumber),
-      _ => part.compareTo(otherParts[i]),
-    };
-    if (order != 0) return order > 0;
-  }
-  return parts.length > otherParts.length;
 }

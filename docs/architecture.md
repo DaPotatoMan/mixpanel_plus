@@ -8,7 +8,8 @@ BasicMixpanel.init
 └── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUser, DesktopQueue   its state
                                                                   ├─ DesktopStorage ──────────── a file on disk
                                                                   ├─ DesktopUploader ─────────── Mixpanel's HTTP API
-                                                                  └─ DesktopDevice ───────────── the app and the computer
+                                                                  ├─ DesktopDevice ───────────── the app and the computer
+                                                                  └─ DesktopAutomaticEvents ──── first launch, updates
 ```
 
 ## Files
@@ -24,6 +25,7 @@ lib/
     ├── desktop_storage.dart     The saved file: opening, repairing and writing changes.
     ├── desktop_uploader.dart    One request to Mixpanel: retries, timeout and what the answer means.
     ├── desktop_device.dart      What every event says about the app, this library and the computer.
+    ├── desktop_automatic_events.dart  The events nobody asks for: first launch and app updates.
     └── http_api.dart            What Mixpanel's HTTP API takes: endpoints, profile operations, values.
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
@@ -40,6 +42,7 @@ Each class has one job, and [conventions.md](conventions.md) says how to keep it
 - `DesktopMixpanel` only translates calls.
 - `DesktopClient` makes the decisions: what is recorded, for which user, and when it is sent.
 - `DesktopUser` and `DesktopQueue` hold the state, and do no input or output.
+- `DesktopAutomaticEvents` decides which automatic events happened, and hands them to the client like any other event.
 - `DesktopStorage`, `DesktopUploader` and `DesktopDevice` do the input and output, and know nothing about users or events.
 
 The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used.
