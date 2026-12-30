@@ -54,6 +54,7 @@ To see uploads and errors in the console, call `mixpanel.setLoggingEnabled(true)
 - `identify()` links that earlier activity to the user. The user is remembered after a restart, and identifying them again does nothing.
 - `reset()` forgets the user and super properties, and starts a new random ID. Call it when someone logs out. Queued events are still sent for the user who made them.
 - `optOutTracking()` deletes everything that is queued, forgets the user and stops recording. If the user was identified, their profile is deleted from Mixpanel too, which can't be undone.
+- `alias()` is uploaded right away.
 
 ## Storage
 

@@ -22,6 +22,7 @@ Windows and Linux:
 * Every event now carries `$os_version`, `$app_version_string`, `$app_build_number`, `$screen_width`, `$screen_height` and `$lib_version`, like on other platforms. The package now depends on `package_info_plus` for the app's version.
 * Queued events are also uploaded when the app's window loses focus or is minimised, like on other platforms.
 * `optOutTracking()` deletes an identified user's profile from Mixpanel, like on other platforms. This can't be undone.
+* `alias()` is uploaded right away, like on other platforms.
 * Fixed super properties: they are now added to events. Previously they were written to the user's profile instead.
 * Fixed `setPeopleProp` sending every value as text. `getPeople().set` keeps numbers and booleans.
 * Anonymous ids now use the official SDK's format. Users who aren't logged in get a new anonymous id once, when they update.

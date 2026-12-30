@@ -62,6 +62,8 @@ class DesktopMixpanel extends Mixpanel {
   void alias(String alias, String distinctId) {
     if (!_isValid('alias', alias) || !_isValid('alias', distinctId) || alias == distinctId) return;
     unawaited(_client.track(r'$create_alias', {'alias': alias, 'distinct_id': distinctId}));
+    // The official SDK doesn't leave an alias waiting for the next upload.
+    unawaited(_client.flush());
   }
 
   @override

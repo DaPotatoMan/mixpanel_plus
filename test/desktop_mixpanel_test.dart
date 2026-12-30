@@ -199,7 +199,7 @@ void main() {
 
   test('alias, distinct id and opting out', () async {
     mixpanel.alias('new-id', 'old-id');
-    await mixpanel.flush();
+    await pumpEventQueue(); // An alias is uploaded right away.
     expect(server.eventNames, [r'$create_alias']);
     expect(server.eventProperties.single, allOf(containsPair('alias', 'new-id'), containsPair('distinct_id', 'old-id')));
 
