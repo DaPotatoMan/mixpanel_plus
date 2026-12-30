@@ -16,7 +16,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Groups and group profiles | ✅ |
 | Opting in and out | ⚠️ the user's profile isn't deleted |
 | Batching, offline storage, retries | ⚠️ no upload when the app is closed or hidden |
-| Properties added to every event | ⚠️ only the operating system and library name |
+| Properties added to every event | ⚠️ no device model or manufacturer |
 | Automatic events | ❌ |
 | Automatic click capture | ❌ manual calls work |
 | Feature flags | ❌ fallback values only |
@@ -33,7 +33,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | `registerSuperProperties`, `registerSuperPropertiesOnce` | ✅ | |
 | `unregisterSuperProperty`, `clearSuperProperties`, `getSuperProperties` | ✅ | |
 | `identify`, `getDistinctId`, `reset` | ✅ | |
-| `alias` | ⚠️ | Only creates the alias, like Android. iOS and macOS also identify the user. |
+| `alias` | ⚠️ | Only creates the alias, like Android and as Mixpanel's Flutter docs describe. iOS and macOS also identify the user. |
 | `setGroup`, `addGroup`, `removeGroup`, `getGroup`, `deleteGroup` | ✅ | |
 | `optInTracking`, `hasOptedOutTracking` | ✅ | |
 | `optOutTracking` | ⚠️ | See [Opting out](#opting-out). |
@@ -108,13 +108,26 @@ See [Windows and Linux](desktop.md) for limits and retries.
 
 ### Properties added to every event
 
-Windows and Linux add `$os` (`Windows` or `Linux`) and `mp_lib` (`flutter`). The official SDK also adds details such as the OS version, app version, device model and screen size. If your reports need them, register them yourself:
+| Property | Windows and Linux |
+|---|---|
+| `mp_lib` | `flutter` |
+| `$lib_version` | The version of `basic_mixpanel`. The official SDK sends the version of `mixpanel_flutter`. |
+| `$os` | `Windows` or `Linux` |
+| `$os_version` | The system's own description, like `"Windows 11 Pro" 10.0 (Build 26100)` |
+| `$app_version_string`, `$app_build_number` | From the `version` in your app's `pubspec.yaml` |
+| `$screen_width`, `$screen_height` | The first screen, in logical pixels as on iOS and macOS. Android sends physical pixels. |
+| `$model`, `$manufacturer`, `$brand` | Not sent |
+| `$carrier`, `$wifi`, `$radio` and other phone details | Not sent |
+
+If your reports need a property that isn't sent, register it yourself:
 
 ```dart
-await mixpanel.registerSuperProperties({r'$app_version_string': '1.4.0'});
+await mixpanel.registerSuperProperties({r'$model': 'ThinkPad X1'});
 ```
 
 `reset()` and `optOutTracking()` clear super properties, so register them again afterwards.
+
+The official SDK also adds properties such as `$android_app_version` or `$ios_app_version` to each profile it updates. Windows and Linux add none.
 
 ### Automatic events
 

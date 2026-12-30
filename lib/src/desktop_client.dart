@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:basic_mixpanel/src/desktop_device.dart';
 import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:basic_mixpanel/src/desktop_storage.dart';
 import 'package:basic_mixpanel/src/desktop_uploader.dart';
@@ -19,15 +20,16 @@ import 'package:uuid/uuid.dart';
 /// they aren't awaited. The returned futures complete once the change is saved.
 ///
 /// This class decides what is recorded and when it is sent. [DesktopUser] and
-/// [DesktopQueue] hold its state, [DesktopStorage] saves it and
-/// [DesktopUploader] sends it.
+/// [DesktopQueue] hold its state, [DesktopStorage] saves it, [DesktopUploader]
+/// sends it and [DesktopDevice] describes where it was recorded.
 class DesktopClient {
   DesktopClient._({
     required this.token,
     required String serverUrl,
     required this.uploadInterval,
     required Client client,
-  }) {
+    required DesktopDevice device,
+  }) : _device = device {
     _uploader = DesktopUploader(client, serverUrl: serverUrl, log: _log);
     _storage = DesktopStorage(
       token,
@@ -54,6 +56,7 @@ class DesktopClient {
       serverUrl: serverUrl,
       uploadInterval: uploadInterval,
       client: client ?? Client(),
+      device: await DesktopDevice.load(),
     );
     await instance._storage.open();
     instance
@@ -75,6 +78,7 @@ class DesktopClient {
 
   final String token;
   final Duration uploadInterval;
+  final DesktopDevice _device;
   late final DesktopUploader _uploader;
   late final DesktopStorage _storage;
 
@@ -109,8 +113,7 @@ class DesktopClient {
     _enqueue(.track, {
       'event': event,
       'properties': {
-        'mp_lib': 'flutter',
-        r'$os': defaultTargetPlatform == TargetPlatform.windows ? 'Windows' : 'Linux',
+        ..._device.properties,
         // Lets Mixpanel discard duplicates when a batch is sent twice.
         r'$insert_id': _uuid.v4(),
         'token': token,

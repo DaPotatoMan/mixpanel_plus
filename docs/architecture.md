@@ -7,7 +7,8 @@ BasicMixpanel.init
 ├── Android, iOS, macOS, web ── Mixpanel (mixpanel_flutter)
 └── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUser, DesktopQueue   its state
                                                                   ├─ DesktopStorage ──────────── a file on disk
-                                                                  └─ DesktopUploader ─────────── Mixpanel's HTTP API
+                                                                  ├─ DesktopUploader ─────────── Mixpanel's HTTP API
+                                                                  └─ DesktopDevice ───────────── the app and the computer
 ```
 
 ## Files
@@ -22,11 +23,12 @@ lib/
     ├── desktop_queue.dart       What is waiting to be uploaded, in order and within its limit.
     ├── desktop_storage.dart     The saved file: opening, repairing and writing changes.
     ├── desktop_uploader.dart    One request to Mixpanel: retries, timeout and what the answer means.
+    ├── desktop_device.dart      What every event says about the app, this library and the computer.
     └── http_api.dart            What Mixpanel's HTTP API takes: endpoints, profile operations, values.
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
-├── desktop_client_test.dart     Batching, failures, users and opting out.
+├── desktop_client_test.dart     Batching, failures, event properties, users and opting out.
 ├── desktop_storage_test.dart    Restarts, damaged or locked files, and an app that uses Hive too.
 ├── src/fake_server.dart         Stands in for Mixpanel and records uploads.
 ├── src/test_storage.dart        Gives each test an empty directory to save to.
@@ -38,7 +40,7 @@ Each class has one job, and [conventions.md](conventions.md) says how to keep it
 - `DesktopMixpanel` only translates calls.
 - `DesktopClient` makes the decisions: what is recorded, for which user, and when it is sent.
 - `DesktopUser` and `DesktopQueue` hold the state, and do no input or output.
-- `DesktopStorage` and `DesktopUploader` do the input and output, and know nothing about users or events.
+- `DesktopStorage`, `DesktopUploader` and `DesktopDevice` do the input and output, and know nothing about users or events.
 
 The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used.
 

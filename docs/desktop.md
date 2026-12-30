@@ -4,7 +4,7 @@ Mixpanel has no SDK for these platforms, so the package sends data to its [HTTP 
 
 ## What happens when you track an event
 
-1. The event gets a timestamp, the current user, your super properties and a unique ID.
+1. The event gets a timestamp, the current user, your super properties, a unique ID and [details of the app and the computer](feature-parity.md#properties-added-to-every-event).
 2. It is added to a queue and saved to disk. `await track(...)` completes here.
 3. Up to 60 seconds later, the queue is uploaded in batches of 50.
 4. Events are removed from the queue once Mixpanel accepts them.

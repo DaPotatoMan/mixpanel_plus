@@ -28,8 +28,9 @@ A class has one reason to change, and a file holds one class or one small family
 | `DesktopQueue` | Keep what is waiting, in order and within its limit |
 | `DesktopStorage` | Keep a copy on disk |
 | `DesktopUploader` | Make one request and say what became of it |
+| `DesktopDevice` | Describe the app, this library and the computer |
 
-Classes that do input or output (`DesktopStorage`, `DesktopUploader`) hold no state about users or events. Classes that hold state (`DesktopUser`, `DesktopQueue`) do no input or output. `DesktopClient` connects the two.
+Classes that do input or output (`DesktopStorage`, `DesktopUploader`, `DesktopDevice`) hold no state about users or events. Classes that hold state (`DesktopUser`, `DesktopQueue`) do no input or output. `DesktopClient` connects the two.
 
 ### Write shared logic once
 

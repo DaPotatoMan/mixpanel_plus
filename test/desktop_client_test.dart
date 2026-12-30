@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/desktop_device.dart';
 import 'package:basic_mixpanel/src/desktop_queue.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 
@@ -11,6 +14,7 @@ import 'src/fake_server.dart';
 import 'src/test_storage.dart';
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late TestStorage storage;
   late FakeServer server;
 
@@ -18,6 +22,8 @@ void main() {
     storage = TestStorage.install();
     server = FakeServer();
   });
+
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   /// Runs [body] with a client and a clock that only moves when told to.
   void withFakeTime(
@@ -189,7 +195,34 @@ void main() {
     });
   });
 
-  group('property values', () {
+  group('properties', () {
+    test('every event describes the app, this library and the computer', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final client = await server.connect();
+      await client.track('opened');
+      await client.flush();
+
+      final screen = binding.platformDispatcher.displays.first;
+      expect(
+        server.eventProperties.single,
+        allOf([
+          containsPair('mp_lib', 'flutter'),
+          containsPair(r'$lib_version', DesktopDevice.libraryVersion),
+          containsPair(r'$os', 'Windows'),
+          containsPair(r'$os_version', Platform.operatingSystemVersion),
+          containsPair(r'$app_version_string', '1.4.0'),
+          containsPair(r'$app_build_number', '7'),
+          containsPair(r'$screen_width', screen.size.width ~/ screen.devicePixelRatio),
+          containsPair(r'$screen_height', screen.size.height ~/ screen.devicePixelRatio),
+        ]),
+      );
+    });
+
+    test('the library version is the one in pubspec.yaml', () {
+      final version = RegExp(r'^version: (.+)$', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())![1];
+      expect(DesktopDevice.libraryVersion, version);
+    });
+
     test('ignores changes the caller makes after tracking', () async {
       final properties = <String, dynamic>{'count': 1};
       final client = await server.connect();

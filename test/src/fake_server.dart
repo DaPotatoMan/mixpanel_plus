@@ -6,6 +6,7 @@ import 'package:basic_mixpanel/src/http_api.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 Response accepted() => Response('{"status": 1, "error": null}', 200);
 
@@ -35,6 +36,14 @@ class FakeServer {
   }) async {
     // Otherwise the new client would get the open box, without reading the file.
     await Hive.close();
+    // The app that is starting. No plugin answers for it in a test.
+    PackageInfo.setMockInitialValues(
+      appName: 'Example',
+      packageName: 'com.example.app',
+      version: '1.4.0',
+      buildNumber: '7',
+      buildSignature: '',
+    );
     return DesktopClient.load(
       token: 'token',
       serverUrl: 'https://example.com',

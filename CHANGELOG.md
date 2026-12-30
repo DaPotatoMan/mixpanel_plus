@@ -19,6 +19,7 @@ Windows and Linux:
 * The identified user is remembered after a restart.
 * Added timed events, groups, opting out and the remaining profile operations.
 * Profile updates made before `identify()` are held until it is called, like on other platforms.
+* Every event now carries `$os_version`, `$app_version_string`, `$app_build_number`, `$screen_width`, `$screen_height` and `$lib_version`, like on other platforms. The package now depends on `package_info_plus` for the app's version.
 * Fixed super properties: they are now added to events. Previously they were written to the user's profile instead.
 * Fixed `setPeopleProp` sending every value as text. `getPeople().set` keeps numbers and booleans.
 * Anonymous ids now use the official SDK's format. Users who aren't logged in get a new anonymous id once, when they update.

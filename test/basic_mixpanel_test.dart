@@ -11,9 +11,11 @@ void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   const channel = MethodChannel('mixpanel_flutter', StandardMethodCodec(MixpanelMessageCodec()));
   final nativeCalls = <MethodCall>[];
+  late List<String> warnings;
 
   setUp(() {
     TestStorage.install();
+    warnings = captureWarnings();
     nativeCalls.clear();
     messenger.setMockMethodCallHandler(channel, (call) async {
       nativeCalls.add(call);
@@ -32,6 +34,8 @@ void main() {
       expect(mixpanel, isA<DesktopMixpanel>());
       expect(await mixpanel.getSuperProperties(), {'a': 1});
       expect(nativeCalls, isEmpty);
+      // No plugin answers in a test, like in an app that has no version.
+      expect(warnings.single, contains('could not read the app version'));
     });
   }
 
