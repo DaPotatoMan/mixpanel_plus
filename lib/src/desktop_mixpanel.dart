@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:clock/clock.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 import 'package:mixpanel_plus/src/desktop_client.dart';
 import 'package:mixpanel_plus/src/http_api.dart';
@@ -187,7 +188,7 @@ class DesktopPeople extends People {
 
   @override
   void trackCharge(double amount, {Map<String, dynamic>? properties}) =>
-      append(r'$transactions', {r'$amount': amount, r'$time': DateTime.now(), ...?properties});
+      append(r'$transactions', {r'$amount': amount, r'$time': clock.now(), ...?properties});
 
   @override
   void clearCharges() => set(r'$transactions', const <dynamic>[]);
@@ -281,14 +282,17 @@ class DesktopAutocapture extends Autocapture {
 
   Future<void> _trackClick(String event, ClickEvent click, Map<String, dynamic>? properties) async {
     if (!_isValid('autocapture click', click.elementId) || !click.x.isFinite || !click.y.isFinite) return;
+    // Like in the official SDK, these are only sent when the click has them:
+    // a blank one is left out, and a property of the app can't stand in for it.
+    final optional = {r'$el_tag_name': click.tagName, r'$attr-role': click.role, r'$elements': click.elements};
     await _client.track(event, {
-      ...?properties,
+      for (final MapEntry(:key, :value) in (properties ?? const <String, dynamic>{}).entries)
+        if (!optional.containsKey(key)) key: value,
       r'$x': click.x.toInt(),
       r'$y': click.y.toInt(),
       r'$el_id': click.elementId,
-      r'$el_tag_name': ?click.tagName,
-      r'$attr-role': ?click.role,
-      r'$elements': ?click.elements,
+      for (final MapEntry(:key, :value) in optional.entries)
+        if (value != null && !_isBlank(value)) key: value,
       r'$mp_autocapture': true,
     });
   }
@@ -301,7 +305,9 @@ class DesktopAutocapture extends Autocapture {
 
 /// The official SDK ignores calls with a blank name and logs them, so do the same.
 bool _isValid(String method, String value) {
-  if (value.trim().isNotEmpty) return true;
+  if (!_isBlank(value)) return true;
   developer.log('`$method` failed: a required value is blank', name: 'Mixpanel');
   return false;
 }
+
+bool _isBlank(String value) => value.trim().isEmpty;
