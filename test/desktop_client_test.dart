@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
 import 'package:basic_mixpanel/src/desktop_device.dart';
@@ -29,6 +30,7 @@ void main() {
   void withFakeTime(
     void Function(FakeAsync async, DesktopClient client) body, {
     Duration uploadInterval = const Duration(seconds: 60),
+    bool trackAutomaticEvents = false,
   }) {
     // Writing to a file never completes on a fake clock, so the client works
     // without one. It reports that, which isn't worth printing.
@@ -36,7 +38,9 @@ void main() {
     captureWarnings();
     fakeAsync((async) {
       late DesktopClient client;
-      unawaited(server.connect(uploadInterval: uploadInterval).then((value) => client = value));
+      unawaited(
+        server.connect(uploadInterval: uploadInterval, trackAutomaticEvents: trackAutomaticEvents).then((value) => client = value),
+      );
       async.flushMicrotasks();
       body(async, client);
     });
@@ -379,6 +383,40 @@ void main() {
       await (await server.connect(trackAutomaticEvents: true)).flush();
 
       expect(server.batches, isEmpty);
+    });
+
+    test('records a session when the app leaves the front after 10 seconds or more', () {
+      withFakeTime(trackAutomaticEvents: true, (async, client) {
+        void appBecomes(List<AppLifecycleState> states) => states.forEach(binding.handleAppLifecycleStateChanged);
+
+        unawaited(client.identify('user-123'));
+        appBecomes([.resumed]);
+        async.elapse(const Duration(milliseconds: 9900));
+        appBecomes([.inactive, .resumed]);
+        async.elapse(const Duration(milliseconds: 12340));
+        appBecomes([.inactive, .hidden]);
+        async.elapse(const Duration(seconds: 30));
+        appBecomes([.inactive, .resumed]);
+        async.flushMicrotasks();
+
+        expect(server.eventNames, [r'$identify', r'$ae_session']);
+        expect(server.eventProperties.last, containsPair(r'$ae_session_length', 12.3));
+        expect(server.sentTo('engage'), [
+          containsPair(r'$add', {r'$ae_total_app_sessions': 1}),
+          containsPair(r'$add', {r'$ae_total_app_session_length': 12.3}),
+        ]);
+      });
+    });
+
+    test('records no session unless asked to', () {
+      withFakeTime((async, client) {
+        binding.handleAppLifecycleStateChanged(.resumed);
+        async.elapse(const Duration(seconds: 30));
+        binding.handleAppLifecycleStateChanged(.inactive);
+        async.flushMicrotasks();
+
+        expect(server.batches, isEmpty);
+      });
     });
 
     test("doesn't take a launch for the first when nothing can be saved", () async {

@@ -8,6 +8,7 @@ environment:
   flutter: ">=3.44.0"
 
 dependencies:
+  clock: ^1.1.2
   flutter:
     sdk: flutter
   flutter_device_info_plus: ^0.8.0

@@ -17,7 +17,7 @@ Unsupported methods are safe to call. They do nothing or return your fallback va
 | Opting in and out | ✅ |
 | Batching, offline storage, retries | ✅ |
 | Properties added to every event | ⚠️ no carrier or radio |
-| Automatic events | ⚠️ the first launch and app updates only |
+| Automatic events | ⚠️ no crashes or purchases, and a session ends when the window loses focus |
 | Automatic click capture | ❌ manual calls work |
 | Feature flags | ❌ fallback values only |
 | Session replay event forwarding | ❌ |
@@ -79,7 +79,7 @@ As in the official SDK, updates made before `identify()` are held until it is ca
 | Option | Android, iOS, macOS, web | Windows and Linux |
 |---|---|---|
 | `serverURL`, `superProperties`, `optOutTrackingDefault` | ✅ | ✅ |
-| `trackAutomaticEvents` | ✅ | ⚠️ The first launch and app updates only |
+| `trackAutomaticEvents` | ✅ | ⚠️ See [automatic events](#automatic-events) |
 | `featureFlags`, `autocaptureOptions` | ✅ | No effect |
 | `config` | Web only | No effect |
 | `uploadInterval` | No effect | ✅ |
@@ -123,16 +123,20 @@ The official SDK also adds properties such as `$android_app_version` or `$ios_ap
 
 ### Automatic events
 
-With `trackAutomaticEvents`, the official SDK records the events below. Track the ones Windows and Linux don't record yourself.
+With `trackAutomaticEvents`, the official SDK records the events below.
 
 | Event | Windows and Linux |
 |---|---|
 | `$ae_first_open` | ✅ Recorded at the first launch, which is when nothing has been saved yet. Like iOS and macOS, it also sets `$ae_first_app_open_date` once on the user's profile. |
 | `$ae_updated` | ✅ Recorded when the `version` in your app's `pubspec.yaml` is later than at any earlier launch, with the new one as `$ae_updated_version`. |
-| `$ae_session` | ❌ |
-| `$ae_crashed` on Android, `$ae_iap` on iOS | ❌ |
+| `$ae_session` | ✅ Recorded when the app's window loses focus or is minimised after 10 seconds or more in front, with the time in seconds as `$ae_session_length`. It also adds to `$ae_total_app_sessions` and `$ae_total_app_session_length` on the user's profile. |
+| `$ae_crashed` on Android, `$ae_iap` on iOS and macOS | ❌ Track them yourself if you need them. |
 
-Both are recorded during `init`, after its `superProperties` are registered, and uploaded right away. Nothing is recorded for a user who has opted out. An app that turns `trackAutomaticEvents` on later doesn't get `$ae_first_open` for its existing users.
+The first two are recorded during `init`, after its `superProperties` are registered, and uploaded right away. An app that turns `trackAutomaticEvents` on later doesn't get `$ae_first_open` for its existing users.
+
+A session is the time the window has focus, so switching to another window ends it and coming back starts a new one. This is the same on macOS. A session that is still running when the app is closed is lost, because the app exits before it can be saved.
+
+Nothing is recorded for a user who has opted out.
 
 ### Session replay event forwarding
 

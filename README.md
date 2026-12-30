@@ -43,7 +43,7 @@ Requires Flutter 3.44, iOS 15 and macOS 12 or later.
 
 Events are saved to disk and uploaded in batches every 60 seconds, when the app is no longer in front, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
 
-Feature flags and automatic click capture aren't supported, and of the automatic events only the first launch and app updates are recorded. See [feature parity](docs/feature-parity.md) for the full comparison.
+Feature flags and automatic click capture aren't supported. See [feature parity](docs/feature-parity.md) for the full comparison.
 
 ## Documentation
 

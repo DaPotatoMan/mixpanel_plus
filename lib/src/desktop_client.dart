@@ -7,6 +7,7 @@ import 'package:basic_mixpanel/src/desktop_storage.dart';
 import 'package:basic_mixpanel/src/desktop_uploader.dart';
 import 'package:basic_mixpanel/src/desktop_user.dart';
 import 'package:basic_mixpanel/src/http_api.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart';
 import 'package:synchronized/synchronized.dart';
@@ -126,7 +127,7 @@ class DesktopClient {
   String get distinctId => _user.distinctId;
   Json get superProperties => {..._user.superProperties};
 
-  int get _now => DateTime.now().millisecondsSinceEpoch;
+  int get _now => clock.now().millisecondsSinceEpoch;
 
   /// Queues an event.
   Future<void> track(String event, [Json? properties]) async {
@@ -264,6 +265,8 @@ class DesktopClient {
   }
 
   void _onAppStateChanged(AppLifecycleState state) {
+    // First, so that a session that ends here is part of the upload below.
+    _automaticEvents?.appStateChanged(state);
     if (state == .resumed) {
       // The computer may be on another network by now.
       unawaited(_device.refresh());

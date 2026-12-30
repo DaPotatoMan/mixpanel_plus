@@ -16,10 +16,10 @@ abstract final class BasicMixpanel {
   /// server, and [config] ignores the browser's "Do Not Track" setting.
   ///
   /// [uploadInterval] is how often queued events are sent on Windows and Linux.
-  /// Of the automatic events, [trackAutomaticEvents] only records the first
-  /// launch and app updates there. [config], [featureFlags] and
-  /// [autocaptureOptions] have no effect there. Later calls with the same
-  /// [token] return the first instance on those platforms.
+  /// [trackAutomaticEvents] records the first launch, app updates and sessions
+  /// there. [config], [featureFlags] and [autocaptureOptions] have no effect
+  /// there. Later calls with the same [token] return the first instance on
+  /// those platforms.
   static Future<Mixpanel> init(
     String token, {
     required bool trackAutomaticEvents,
