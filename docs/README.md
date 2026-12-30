@@ -4,7 +4,6 @@
 
 - [Feature parity](feature-parity.md): what works on Windows and Linux, and what differs from the official SDK.
 - [Windows and Linux](desktop.md): how events are stored, uploaded, retried and linked to users.
-- [Migrating from `basic_mixpanel` 0.0.2](migration.md): what to change in your app.
 
 **Working on the package**
 

@@ -49,5 +49,4 @@ Feature flags and automatic click capture aren't supported. See [feature parity]
 
 - [Feature parity](docs/feature-parity.md)
 - [How Windows and Linux support works](docs/desktop.md)
-- [Migrating from `basic_mixpanel` 0.0.2](docs/migration.md)
 - [Architecture](docs/architecture.md), [conventions](docs/conventions.md) and [testing](docs/testing.md), for contributors
