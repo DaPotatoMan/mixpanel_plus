@@ -14,6 +14,7 @@ The package now exposes the official `mixpanel_flutter` API on every platform.
 Windows and Linux:
 
 * Events are now saved to disk and uploaded in batches, every 60 seconds by default. Previously each event was sent on its own and lost if the request failed.
+* Data is saved with `hive_ce`, in the app's support directory. The package no longer depends on `shared_preferences`, and now depends on `hive_ce` and `path_provider`.
 * `flush()` now uploads queued events. Previously it did nothing.
 * The identified user is remembered after a restart.
 * Added timed events, groups, opting out and the remaining profile operations.

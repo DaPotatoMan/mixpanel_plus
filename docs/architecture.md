@@ -19,8 +19,10 @@ lib/
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
-├── desktop_client_test.dart     Batching, failures, restarts, users and opting out.
-└── src/fake_server.dart         Stands in for Mixpanel and records uploads.
+├── desktop_client_test.dart     Batching, failures, storage, users and opting out.
+├── src/fake_server.dart         Stands in for Mixpanel and records uploads.
+├── src/test_storage.dart        Gives each test an empty directory to save to.
+└── src/other_copy.dart          Keeps the saved file open, like a second running copy of the app.
 ```
 
 `desktop_mixpanel.dart` only translates calls. Anything about state or networking belongs in `desktop_client.dart`.
@@ -39,8 +41,24 @@ The cost is that every public method must be overridden. One that isn't calls th
 - **State changes happen before the first `await`** in each method. Calls therefore take effect in order, even when the app doesn't await them. Keep it this way when adding methods.
 - **Saves share one write** when many happen at once, and never overlap.
 - **Uploads never overlap.** `flush()` and the timer use the same lock.
-- **Sent entries are removed by identity, not position,** because the queue can change during a request.
+- **Sent entries are removed by key, not position,** because the queue can change during a request.
 - **There is one client per token.** `BasicMixpanel` keeps it, since two would overwrite each other's saved data.
+
+## Storage
+
+Each token has a [Hive](https://pub.dev/packages/hive_ce) box, `mixpanel_<token>`, in the app's support directory. Hive appends changes to the file, so a save costs the same however long the queue is.
+
+| Key | Value |
+|---|---|
+| A number that counts up | One queued entry: `{"endpoint": "track", "data": {...}}` |
+| `state` | Everything else: IDs, opt-out choice, super properties, event timers and held profile updates |
+
+- **The box is only read at launch.** After that the client's fields are the truth. Each change records the keys it touched, and the next save writes those entries, or deletes the ones that are gone.
+- **Keys give the order.** New entries get a higher key than any before, and a queue is restored in key order.
+- **Values are JSON text,** because Hive returns a saved map as `Map<dynamic, dynamic>`.
+- **`Hive.init` is never called,** because the app may use Hive too. The path is passed to `openBox` instead.
+- **The box can close at any time,** because the app's `Hive.close()` closes every box. A save reopens it, and then compares the whole box with the client's fields in case the file was deleted or missed a change. The same happens after a save fails.
+- **Without a box, everything stays in memory.** That is the case when the file is locked by another running copy of the app, and in tests that fake the clock, where a file write would never complete.
 
 ## Updating `mixpanel_flutter`
 

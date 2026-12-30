@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart';
 import 'package:http/retry.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
@@ -33,10 +34,8 @@ class DesktopClient {
     required this.token,
     required this.serverUrl,
     required this.uploadInterval,
-    required SharedPreferences? prefs,
     required Client client,
-  }) : _prefs = prefs,
-       _http = RetryClient(
+  }) : _http = RetryClient(
          client,
          retries: 2,
          when: (response) => response.statusCode == 429 || response.statusCode >= 500,
@@ -52,24 +51,21 @@ class DesktopClient {
     bool optOutByDefault = false,
     Client? client,
   }) async {
-    SharedPreferences? prefs;
+    final instance = DesktopClient._(
+      token: token,
+      serverUrl: serverUrl,
+      uploadInterval: uploadInterval,
+      client: client ?? Client(),
+    );
     try {
-      prefs = await SharedPreferences.getInstance();
+      final box = instance._box = await instance._openBox();
+      instance._restore(box);
     } catch (error) {
+      // Another running copy of the app has the file locked, for example.
       debugPrint('Mixpanel: storage is unavailable, events are kept in memory only: $error');
     }
-
-    final instance =
-        DesktopClient._(
-            token: token,
-            serverUrl: serverUrl,
-            uploadInterval: uploadInterval,
-            prefs: prefs,
-            client: client ?? Client(),
-          )
-          .._restore()
-          .._optedOut ??= optOutByDefault;
-    await instance._save();
+    instance._optedOut ??= optOutByDefault;
+    await instance._saveState();
 
     // Don't wait for the timer, or an app that is only ever open briefly would
     // never upload anything.
@@ -86,9 +82,11 @@ class DesktopClient {
   static const _requestTimeout = Duration(seconds: 30);
   static const _uuid = Uuid();
 
+  /// The box key of everything that is saved but not queued.
+  static const _stateKey = 'state';
+
   final String token;
   final Duration uploadInterval;
-  final SharedPreferences? _prefs;
   final Client _http;
 
   String serverUrl;
@@ -111,15 +109,25 @@ class DesktopClient {
   /// profile they belong to.
   final List<Json> _heldPeopleUpdates = [];
 
-  /// Data waiting to be uploaded, by API endpoint.
-  final Map<String, List<Json>> _queues = {'track': [], 'engage': [], 'groups': []};
+  /// Data waiting to be uploaded, by API endpoint. Each entry has its own key
+  /// in the box, and keys only grow, so they also give the order.
+  final Map<String, Map<int, Json>> _queues = {'track': {}, 'engage': {}, 'groups': {}};
+  int _nextKey = 0;
+
+  /// `null` when storage is unavailable. Everything is then kept in memory only.
+  Box<String>? _box;
+
+  /// The box keys whose entries changed since the last save.
+  final _unsaved = <Object>{};
+
+  /// Whether the box may have missed changes, so the next save compares all of it.
+  bool _outOfSync = false;
 
   Future<void>? _pendingSave;
   Timer? _uploadTimer;
   final _storageLock = Lock();
   final _uploadLock = Lock();
 
-  String get _storageKey => 'mixpanel.$token';
   bool get _hasPending => _queues.values.any((queue) => queue.isNotEmpty);
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
@@ -151,6 +159,7 @@ class DesktopClient {
         ...eventProperties,
       },
     });
+    if (startedAt != null) _unsaved.add(_stateKey);
     await _save();
   }
 
@@ -166,7 +175,7 @@ class DesktopClient {
       _enqueue('engage', {...update, ..._profileOwner});
     }
     _heldPeopleUpdates.clear();
-    await _save();
+    await _saveState();
   }
 
   /// Queues a profile update, e.g. `{r'$set': {'plan': 'pro'}}`.
@@ -175,11 +184,13 @@ class DesktopClient {
 
     final update = {r'$token': token, r'$time': _now, ..._toJson(operation)};
     if (_userId == null) {
-      _addCapped(_heldPeopleUpdates, update);
+      _heldPeopleUpdates.add(update);
+      if (_heldPeopleUpdates.length > maxQueueSize) _heldPeopleUpdates.removeAt(0);
+      await _saveState();
     } else {
       _enqueue('engage', {...update, ..._profileOwner});
+      await _save();
     }
-    await _save();
   }
 
   Json get _profileOwner => {r'$distinct_id': distinctId, r'$user_id': _userId, r'$device_id': _deviceId};
@@ -198,28 +209,28 @@ class DesktopClient {
 
   Future<void> registerSuperProperties(Json properties) async {
     _superProperties.addAll(_toJson(properties));
-    await _save();
+    await _saveState();
   }
 
   Future<void> registerSuperPropertiesOnce(Json properties) async {
     _toJson(properties).forEach((key, value) => _superProperties.putIfAbsent(key, () => value));
-    await _save();
+    await _saveState();
   }
 
   Future<void> unregisterSuperProperty(String name) async {
     _superProperties.remove(name);
-    await _save();
+    await _saveState();
   }
 
   Future<void> clearSuperProperties() async {
     _superProperties.clear();
-    await _save();
+    await _saveState();
   }
 
   Future<void> timeEvent(String event) async {
     if (hasOptedOut) return;
     _timedEvents[event] = _now;
-    await _save();
+    await _saveState();
   }
 
   /// Seconds since [timeEvent] was called for [event], or 0 if it wasn't.
@@ -232,21 +243,22 @@ class DesktopClient {
   /// the identity it was recorded with.
   Future<void> reset() async {
     _forgetUser();
-    await _save();
+    await _saveState();
   }
 
   /// Forgets the user, deletes all queued data and stops recording.
   Future<void> optOut() async {
     _forgetUser();
     for (final queue in _queues.values) {
-      queue.clear();
+      _remove(queue, queue.keys.toList());
     }
     _optedOut = true;
-    await _save();
+    await _saveState();
   }
 
   Future<void> optIn() async {
     _optedOut = false;
+    _unsaved.add(_stateKey);
     await track(r'$opt_in');
   }
 
@@ -272,13 +284,16 @@ class DesktopClient {
   }
 
   void _enqueue(String endpoint, Json data) {
-    _addCapped(_queues[endpoint]!, data);
+    final queue = _queues[endpoint]!;
+    queue[_nextKey] = data;
+    _unsaved.add(_nextKey++);
+    if (queue.length > maxQueueSize) _remove(queue, [queue.keys.first]);
     _scheduleUpload();
   }
 
-  void _addCapped(List<Json> list, Json data) {
-    list.add(data);
-    if (list.length > maxQueueSize) list.removeRange(0, list.length - maxQueueSize);
+  void _remove(Map<int, Json> queue, List<int> keys) {
+    keys.forEach(queue.remove);
+    _unsaved.addAll(keys);
   }
 
   void _scheduleUpload() {
@@ -286,17 +301,17 @@ class DesktopClient {
   }
 
   /// Returns `false` if Mixpanel is unavailable and [queue] still has data.
-  Future<bool> _upload(String endpoint, List<Json> queue) async {
+  Future<bool> _upload(String endpoint, Map<int, Json> queue) async {
     var batchSize = _batchSize;
 
     while (queue.isNotEmpty) {
-      final batch = queue.take(batchSize).toList();
-      final result = await _post(endpoint, batch);
+      final keys = queue.keys.take(batchSize).toList();
+      final result = await _post(endpoint, [for (final key in keys) queue[key]!]);
 
       if (result == .failed) return false;
-      if (result == .rejected && batch.length > 1) {
+      if (result == .rejected && keys.length > 1) {
         // Narrow it down, so one bad entry doesn't take valid ones with it.
-        batchSize = batch.length ~/ 2;
+        batchSize = keys.length ~/ 2;
         continue;
       }
       if (result == .rejected) {
@@ -305,8 +320,7 @@ class DesktopClient {
       }
 
       // The queue may have changed during the request, so don't rely on position.
-      final done = Set<Json>.identity()..addAll(batch);
-      queue.removeWhere(done.contains);
+      _remove(queue, keys);
       await _save();
     }
     return true;
@@ -338,48 +352,103 @@ class DesktopClient {
     }
   }
 
-  void _restore() {
+  /// One box per token. The path is passed here and not to `Hive.init`, which
+  /// is left to the app in case it uses Hive too.
+  Future<Box<String>> _openBox() async {
+    final name = 'mixpanel_$token';
+    final path = (await getApplicationSupportDirectory()).path;
     try {
-      final saved = _prefs?.getString(_storageKey);
-      if (saved == null) return;
-
-      final state = jsonDecode(saved) as Json;
-      List<Json> list(dynamic value) => (value as List<dynamic>).cast<Json>().toList();
-
-      _deviceId = state['deviceId'] as String;
-      _userId = state['userId'] as String?;
-      _optedOut = state['optedOut'] as bool;
-      _superProperties.addAll(state['superProperties'] as Json);
-      _timedEvents.addAll(state['timedEvents'] as Json);
-      _heldPeopleUpdates.addAll(list(state['heldPeopleUpdates']));
-      final queues = state['queues'] as Json;
-      for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
-        queue.addAll(list(queues[endpoint]));
-      }
-    } catch (error) {
+      return await Hive.openBox(name, path: path);
+    } on HiveError catch (error) {
+      // Hive repairs a damaged file itself, unless the damage is at the very
+      // start. Nothing can be read then, so start again with an empty file.
       debugPrint('Mixpanel: could not read saved data: $error');
+      await Hive.deleteBoxFromDisk(name, path: path);
+      return Hive.openBox(name, path: path);
     }
   }
 
-  /// Saves the current state. Calls made in a burst share one write, and
-  /// writes never overlap.
+  void _restore(Box<String> box) {
+    try {
+      // Number keys come first and in order, so each queue is filled in the
+      // order it was saved in.
+      for (final MapEntry(:key, :value) in box.toMap().entries) {
+        final saved = jsonDecode(value) as Json;
+        if (key is int) {
+          _queues[saved['endpoint']]![key] = saved['data'] as Json;
+          _nextKey = key + 1;
+        } else if (key == _stateKey) {
+          _deviceId = saved['deviceId'] as String;
+          _userId = saved['userId'] as String?;
+          _optedOut = saved['optedOut'] as bool;
+          _superProperties.addAll(saved['superProperties'] as Json);
+          _timedEvents.addAll(saved['timedEvents'] as Json);
+          _heldPeopleUpdates.addAll((saved['heldPeopleUpdates'] as List<dynamic>).cast());
+        }
+      }
+    } catch (error) {
+      debugPrint('Mixpanel: could not read saved data: $error');
+      _outOfSync = true; // Removes what couldn't be read.
+    }
+  }
+
+  /// What the box should hold for [key], or `null` if that entry is gone.
+  ///
+  /// Values are JSON text, because Hive would return a map as
+  /// `Map<dynamic, dynamic>`.
+  String? _encode(Object key) {
+    if (key == _stateKey) {
+      return jsonEncode({
+        'deviceId': _deviceId,
+        'userId': _userId,
+        'optedOut': hasOptedOut,
+        'superProperties': _superProperties,
+        'timedEvents': _timedEvents,
+        'heldPeopleUpdates': _heldPeopleUpdates,
+      });
+    }
+    for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
+      if (queue[key] case final data?) return jsonEncode({'endpoint': endpoint, 'data': data});
+    }
+    return null;
+  }
+
+  /// Like [_save], after a change to anything other than the queues.
+  Future<void> _saveState() {
+    _unsaved.add(_stateKey);
+    return _save();
+  }
+
+  /// Writes the entries that changed since the last save, however many are
+  /// queued. Calls made in a burst share one write, and writes never overlap.
   Future<void> _save() => _pendingSave ??= Future.microtask(
     () => _storageLock.synchronized(() async {
       _pendingSave = null; // Later changes need a write of their own.
+      var keys = {..._unsaved};
+      _unsaved.clear();
+      if (_box == null) return;
+
       try {
-        await _prefs?.setString(
-          _storageKey,
-          jsonEncode({
-            'deviceId': _deviceId,
-            'userId': _userId,
-            'optedOut': hasOptedOut,
-            'superProperties': _superProperties,
-            'timedEvents': _timedEvents,
-            'heldPeopleUpdates': _heldPeopleUpdates,
-            'queues': _queues,
-          }),
-        );
+        if (!_box!.isOpen) {
+          // The app closed every box, ours included, with `Hive.close()`.
+          _box = await _openBox();
+          _outOfSync = true;
+        }
+        final box = _box!;
+        if (_outOfSync) keys = {...box.keys.cast(), _stateKey, for (final queue in _queues.values) ...queue.keys};
+
+        final entries = {for (final key in keys) key: _encode(key)};
+        await box.putAll({
+          for (final MapEntry(:key, :value) in entries.entries)
+            if (value != null && value != box.get(key)) key: value,
+        });
+        await box.deleteAll([
+          for (final MapEntry(:key, :value) in entries.entries)
+            if (value == null) key,
+        ]);
+        _outOfSync = false;
       } catch (error) {
+        _outOfSync = true;
         _log('could not save data: $error');
       }
     }),

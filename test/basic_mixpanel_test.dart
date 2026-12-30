@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mixpanel_flutter/codec/mixpanel_message_codec.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'src/test_storage.dart';
 
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
@@ -12,7 +13,7 @@ void main() {
   final nativeCalls = <MethodCall>[];
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    TestStorage.install();
     nativeCalls.clear();
     messenger.setMockMethodCallHandler(channel, (call) async {
       nativeCalls.add(call);

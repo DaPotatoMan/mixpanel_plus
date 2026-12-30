@@ -6,16 +6,16 @@ import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/fake_server.dart';
+import 'src/test_storage.dart';
 
 void main() {
   late FakeServer server;
   late Mixpanel mixpanel;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    TestStorage.install();
     server = FakeServer();
     mixpanel = DesktopMixpanel(await server.connect());
   });

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 
@@ -26,21 +27,25 @@ class FakeServer {
     batches.clear();
   }
 
-  /// Starts a client that shares storage with earlier ones, like an app restart.
+  /// Starts a client that reads what earlier ones saved, like an app restart.
   Future<DesktopClient> connect({
     Duration uploadInterval = const Duration(seconds: 60),
     bool optOutByDefault = false,
-  }) => DesktopClient.load(
-    token: 'token',
-    serverUrl: 'https://example.com',
-    uploadInterval: uploadInterval,
-    optOutByDefault: optOutByDefault,
-    client: MockClient((request) async {
-      final data = utf8.decode(base64Decode(request.bodyFields['data']!));
-      final batch = (jsonDecode(data) as List<dynamic>).cast<Json>();
-      requests.add(request);
-      batches.add(batch);
-      return await onRequest?.call(batch) ?? accepted();
-    }),
-  );
+  }) async {
+    // Otherwise the new client would get the open box, without reading the file.
+    await Hive.close();
+    return DesktopClient.load(
+      token: 'token',
+      serverUrl: 'https://example.com',
+      uploadInterval: uploadInterval,
+      optOutByDefault: optOutByDefault,
+      client: MockClient((request) async {
+        final data = utf8.decode(base64Decode(request.bodyFields['data']!));
+        final batch = (jsonDecode(data) as List<dynamic>).cast<Json>();
+        requests.add(request);
+        batches.add(batch);
+        return await onRequest?.call(batch) ?? accepted();
+      }),
+    );
+  }
 }

@@ -55,11 +55,15 @@ To see uploads and errors in the console, call `mixpanel.setLoggingEnabled(true)
 
 ## Storage
 
-State is saved with [`shared_preferences`](https://pub.dev/packages/shared_preferences) under the key `mixpanel.<token>`. It holds the user's ID, super properties, event timers, opt-out choice and unsent data.
+State is saved with [`hive_ce`](https://pub.dev/packages/hive_ce) in the file `mixpanel_<token>.hive`, in the app's [support directory](https://pub.dev/documentation/path_provider/latest/path_provider/getApplicationSupportDirectory.html). That is `C:\Users\<user>\AppData\Roaming\<company>\<app>` on Windows and `~/.local/share/<app ID>` on Linux. The file holds the user's ID, super properties, event timers, opt-out choice and unsent data.
+
+Each save only writes what changed, so tracking an event takes the same time whether 1 or 1,000 events are queued.
 
 - **It isn't encrypted.** Avoid putting secrets in event properties.
-- **Only one running copy of the app is supported.** Two copies share the same storage and overwrite each other's unsent events.
+- **Only the first running copy of the app saves anything.** A second copy can't open the file while the first one is running. It keeps its events in memory, and starts as a new anonymous user who hasn't opted out, unless you pass `optOutTrackingDefault: true`.
 - **If storage is unavailable**, events are kept in memory and lost when the app closes.
+- **A damaged file is repaired at launch.** Everything that was written completely is kept. A file that can't be read at all is replaced with an empty one.
+- **Your app can use Hive too.** The package never calls `Hive.init`. `Hive.close()` and `Hive.deleteFromDisk()` also close or delete the package's file. It is opened again, with everything that is still unsent, the next time something is saved.
 
 ## Property values
 
