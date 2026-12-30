@@ -49,4 +49,4 @@ Feature flags, automatic events and automatic click capture aren't supported. Se
 - [Feature parity](docs/feature-parity.md)
 - [How Windows and Linux support works](docs/desktop.md)
 - [Migrating from 0.0.2](docs/migration.md)
-- [Architecture](docs/architecture.md), for contributors
+- [Architecture](docs/architecture.md) and [conventions](docs/conventions.md), for contributors

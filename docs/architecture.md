@@ -5,8 +5,9 @@
 ```text
 BasicMixpanel.init
 ├── Android, iOS, macOS, web ── Mixpanel (mixpanel_flutter)
-└── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUploader ── Mixpanel's HTTP API
-                                                                  └─ DesktopStorage ─── a file on disk
+└── Windows, Linux ──────────── DesktopMixpanel ── DesktopClient ─┬─ DesktopUser, DesktopQueue   its state
+                                                                  ├─ DesktopStorage ──────────── a file on disk
+                                                                  └─ DesktopUploader ─────────── Mixpanel's HTTP API
 ```
 
 ## Files
@@ -16,9 +17,12 @@ lib/
 ├── basic_mixpanel.dart          Picks the implementation. Re-exports the official API.
 └── src/
     ├── desktop_mixpanel.dart    The official API: Mixpanel, People, groups, flags, autocapture.
-    ├── desktop_client.dart      The user, the queues, and when they are uploaded.
+    ├── desktop_client.dart      What is recorded, and when it is uploaded.
+    ├── desktop_user.dart        The user: IDs, opt-out choice, super properties, timers, held updates.
+    ├── desktop_queue.dart       What is waiting to be uploaded, in order and within its limit.
+    ├── desktop_storage.dart     The saved file: opening, repairing and writing changes.
     ├── desktop_uploader.dart    One request to Mixpanel: retries, timeout and what the answer means.
-    └── desktop_storage.dart     The saved file: opening, repairing and writing changes.
+    └── http_api.dart            What Mixpanel's HTTP API takes: endpoints, profile operations, values.
 test/
 ├── basic_mixpanel_test.dart     Which implementation each platform gets.
 ├── desktop_mixpanel_test.dart   What each API method sends.
@@ -29,13 +33,14 @@ test/
 └── src/other_copy.dart          Keeps the saved file open, like a second running copy of the app.
 ```
 
-Each file has one job:
+Each class has one job, and [conventions.md](conventions.md) says how to keep it that way. In short:
 
-- `desktop_mixpanel.dart` only translates calls.
-- `desktop_client.dart` holds all state and makes the decisions: what is recorded, for which user, and when it is sent.
-- `desktop_uploader.dart` and `desktop_storage.dart` do the input and output, and keep no state of the user or the queues.
+- `DesktopMixpanel` only translates calls.
+- `DesktopClient` makes the decisions: what is recorded, for which user, and when it is sent.
+- `DesktopUser` and `DesktopQueue` hold the state, and do no input or output.
+- `DesktopStorage` and `DesktopUploader` do the input and output, and know nothing about users or events.
 
-The storage and upload tests go through `DesktopClient`, because that is how the two are used.
+The tests go through `DesktopMixpanel` and `DesktopClient`, because that is how the other classes are used.
 
 ## Why subclasses
 
@@ -63,11 +68,11 @@ Each token has a [Hive](https://pub.dev/packages/hive_ce) box, `mixpanel_<token>
 | A number that counts up | One queued entry: `{"endpoint": "track", "data": {...}}` |
 | `state` | Everything else: IDs, opt-out choice, super properties, event timers and held profile updates |
 
-- **The box is only read at launch.** After that the client's fields are the truth. The client tells `DesktopStorage` which keys it changed, and the next save asks it for those entries. It writes them, or deletes the ones that are gone.
+- **The box is only read at launch.** After that `DesktopUser` and `DesktopQueue` are the truth. `DesktopStorage` is told which keys changed, and the next save asks for those entries. It writes them, or deletes the ones that are gone.
 - **Keys give the order.** New entries get a higher key than any before, and a queue is restored in key order.
 - **Values are JSON text,** because Hive returns a saved map as `Map<dynamic, dynamic>`.
 - **`Hive.init` is never called,** because the app may use Hive too. The path is passed to `openBox` instead.
-- **The box can close at any time,** because the app's `Hive.close()` closes every box. A save reopens it, and then compares the whole box with the client's fields in case the file was deleted or missed a change. The same happens after a save fails.
+- **The box can close at any time,** because the app's `Hive.close()` closes every box. A save reopens it, and then compares the whole box with the client's state in case the file was deleted or missed a change. The same happens after a save fails.
 - **Without a box, everything stays in memory.** That is the case when the file is locked by another running copy of the app, and in tests that fake the clock, where a file write would never complete.
 
 ## Updating `mixpanel_flutter`

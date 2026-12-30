@@ -1,0 +1,27 @@
+# Guide for AI agents
+
+`basic_mixpanel` gives Flutter apps Mixpanel's official `mixpanel_flutter` API on every platform. On Windows and Linux, which the official SDK doesn't support, the same API runs on a Dart client in `lib/src/`.
+
+## Read first
+
+- [docs/architecture.md](docs/architecture.md): what each file does, and the rules that keep the client consistent.
+- [docs/conventions.md](docs/conventions.md): how code, tests and commits are written. Follow it for every change.
+
+## Commands
+
+```sh
+flutter pub get
+dart format .
+dart analyze     # must report no issues
+flutter test
+```
+
+## Rules that are easy to break
+
+- Every public method of the official classes must be overridden in `lib/src/desktop_mixpanel.dart`. One that isn't calls a native plugin that doesn't exist on desktop. A test checks this.
+- Change state before the first `await` in a method, so calls that aren't awaited still take effect in order.
+- Use the official SDK's types and copy its behaviour. Read its source in the pub cache before you write our version of something.
+- Never call `Hive.init`. The app may use Hive too.
+- `lib/src/desktop_client.dart` and everything it imports must compile for the web, so don't import `dart:io` there.
+- The pubspec must resolve on Dart 3.10. Check the SDK constraint of a dependency before you raise its version.
+- Update `CHANGELOG.md` and the docs with the code. Commit or push only when asked.

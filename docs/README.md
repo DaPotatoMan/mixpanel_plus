@@ -9,5 +9,6 @@
 **Working on the package**
 
 - [Architecture](architecture.md): how the code is organised, and how to update the official SDK.
+- [Conventions](conventions.md): how code, tests and commits are written here.
 
 For installation and a first example, see the [main README](../README.md). On Android, iOS, macOS and web you get the official SDK unchanged, so [Mixpanel's Flutter docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter) apply.
