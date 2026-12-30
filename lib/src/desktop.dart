@@ -6,9 +6,8 @@ class MixpanelDesktop extends MixpanelBase<MixpanelAnalytics> {
     : super.init(
         sdk: .new(
           token: token,
-          verbose: true,
-          useIp: true,
           baseApiUrl: config.serverUrl,
+          uploadInterval: config.uploadInterval,
         ),
       );
 
@@ -28,35 +27,26 @@ class MixpanelDesktop extends MixpanelBase<MixpanelAnalytics> {
   flush() => use((sdk) => sdk.flush());
 
   @override
-  registerSuperProperties(props) => use((sdk) => sdk.engage(operation: .$set, value: props));
+  registerSuperProperties(props) => use((sdk) => sdk.registerSuperProperties(props));
 
   @override
-  registerSuperPropertiesOnce(props) => use((sdk) => sdk.engage(operation: .$setOnce, value: props));
+  registerSuperPropertiesOnce(props) => use((sdk) => sdk.registerSuperPropertiesOnce(props));
 
   @override
-  unregisterSuperProperty(prop) => use((sdk) => sdk.engage(operation: .$unset, value: [prop]));
+  unregisterSuperProperty(prop) => use((sdk) => sdk.unregisterSuperProperties([prop]));
 
   @override
-  unregisterSuperProperties(props) => use(
-    (sdk) => sdk.engage(operation: .$unset, value: props.toList()),
-  );
+  unregisterSuperProperties(props) => use((sdk) => sdk.unregisterSuperProperties(props));
 
   @override
-  clearSuperProperties() => use((sdk) => sdk.engage(operation: .$unset, value: {}));
+  clearSuperProperties() => use((sdk) => sdk.clearSuperProperties());
 
   @override
-  setPeopleProp(prop, to) => use(
-    (sdk) => sdk.engage(operation: .$set, value: {prop: to.toString()}),
-  );
+  setPeopleProp(prop, to) => use((sdk) => sdk.setPeopleProps({prop: to.toString()}));
 
   @override
-  setPeopleProps(props) => use(
-    (sdk) => sdk.engage(
-      operation: .$set,
-      value: {for (final entry in props.entries) entry.key: entry.value},
-    ),
-  );
+  setPeopleProps(props) => use((sdk) => sdk.setPeopleProps(props));
 
   @override
-  track(event, {properties = const {}}) => use((sdk) => sdk.track(event: event, properties: properties));
+  track(event, {properties = const {}}) => use((sdk) => sdk.track(event, properties));
 }

@@ -1,610 +1,315 @@
-/// Code taken from https://github.com/koa-health/mixpanel_analytics/blob/master/lib/src/mixpanel_analytics.dart
-library;
-
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart';
+import 'package:http/retry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
-enum MixpanelUpdateOperations {
-  $set,
-  $setOnce,
-  $add,
-  $append,
-  $union,
-  $remove,
-  $unset,
-  $delete,
+typedef _Json = Map<String, dynamic>;
+
+enum _UploadResult {
+  accepted,
+
+  /// Mixpanel refused the data, so sending it again can't succeed.
+  rejected,
+
+  /// Mixpanel couldn't be reached or was busy, so the data is worth resending.
+  failed,
 }
 
-typedef ShaFn = String Function(String value);
-
+/// Mixpanel client for platforms without a native SDK, built on the HTTP API.
+///
+/// Events are saved to disk, then uploaded in batches every [uploadInterval].
+/// Anything that can't be delivered stays queued, including across restarts.
 class MixpanelAnalytics {
-  /// Provides an instance of this class.
-  /// The instance of the class created with this constructor will send the events on the fly, which could result on high traffic in case there are many events.
-  /// Also, if a request returns an error, this will be logged but the event will be lost.
-  /// If you want events to be send in batch and also reliability to the requests use [MixpanelAnalytics.batch] instead.
-  ///
-  /// [token] is the Mixpanel token associated with your project.
-  ///
-  /// [userId$] is a stream which contains the value of the userId that will be used to identify the events for a user.
-  ///
-  /// [shouldAnonymize] will anonymize the sensitive information (userId) sent to mixpanel.
-  ///
-  /// [shaFn] function used to anonymize the data.
-  ///
-  /// [verbose] true will provide a detailed error cause in case the request is not successful.
-  ///
-  /// [useIp] is the `ip` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  ///
-  /// [onError] is a callback function that will be executed in case there is an error, otherwise `debugPrint` will be used.
-  ///
-  /// [proxyUrl] URL to use in the requests as a proxy. This URL will be used as follows $proxyUrl/mixpanel.api...
-  ///
-  /// [optionalHeaders] http headers to add in each request.
-  ///
-  /// [prefsKey] key to use in the SharedPreferences. If you leave it empty a default name will be used.
-  ///
-  /// [baseApiUrl] Ingestion API URL. If you don't inform it, the US-based url will be used (api.mixpanel.com). https://developer.mixpanel.com/docs/privacy-security#storing-your-data-in-the-european-union
   MixpanelAnalytics({
-    required String token,
-    Stream<String?>? userId$,
-    bool shouldAnonymize = false,
-    ShaFn shaFn = _defaultShaFn,
-    bool verbose = false,
-    bool useIp = false,
-    void Function(Object)? onError,
-    String? proxyUrl,
-    Map<String, String>? optionalHeaders,
-    String? prefsKey,
-    String? baseApiUrl,
-  }) : _token = token,
-       _userId$ = userId$,
-       _verbose = verbose,
-       _useIp = useIp,
-       _onError = onError,
-       _shouldAnonymize = shouldAnonymize,
-       _shaFn = shaFn,
-       _proxyUrl = proxyUrl,
-       _optionalHeaders = optionalHeaders,
-       baseApiUrl = baseApiUrl ?? _baseUsApiUrl {
-    _userId$?.listen((id) => _userId = id);
-    _prefsKey = prefsKey ?? _prefsKey;
+    required this.token,
+    required this.baseApiUrl,
+    this.uploadInterval = const Duration(seconds: 60),
+    Client? client,
+  }) : _http = RetryClient(
+         client ?? Client(),
+         retries: 2,
+         when: (response) => response.statusCode == 429 || response.statusCode >= 500,
+         // Mixpanel asks for a backoff that starts at 2s, with jitter.
+         delay: (attempt) => Duration(seconds: 2 << attempt, milliseconds: Random().nextInt(1000)),
+       ) {
+    _ready = _load();
+    unawaited(_uploadRestoredEvents());
   }
 
-  /// Provides an instance of this class.
-  /// With this constructor, the instance will send the events in batch, and also if the request can't be sent (connectivity issues) it will be retried until it is successful.
-  /// [token] is the Mixpanel token associated with your project.
-  /// [userId$] is a stream which contains the value of the userId that will be used to identify the events for a user.
-  /// [uploadInterval] is the interval used to batch the events.
-  /// [shouldAnonymize] will anonymize the sensitive information (userId) sent to mixpanel.
-  /// [shaFn] function used to anonymize the data.
-  /// [verbose] true will provide a detailed error cause in case the request is not successful.
-  /// [ip] is the `ip` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  /// [onError] is a callback function that will be executed in case there is an error, otherwise `debugPrint` will be used.
-  /// [proxyUrl] URL to use in the requests as a proxy. This URL will be used as follows $proxyUrl/mixpanel.api...
-  /// [optionalHeaders] http headers to add in each request.
-  /// [prefsKey] key to use in the SharedPreferences. If you leave it empty a default name will be used.
-  /// [baseApiUrl] Ingestion API URL. If you don't inform it, the US-based url will be used (api.mixpanel.com). https://developer.mixpanel.com/docs/privacy-security#storing-your-data-in-the-european-union
-  MixpanelAnalytics.batch({
-    required String token,
-    required Duration uploadInterval,
-    Stream<String?>? userId$,
-    bool shouldAnonymize = false,
-    ShaFn shaFn = _defaultShaFn,
-    bool verbose = false,
-    bool useIp = false,
-    void Function(Object)? onError,
-    String? proxyUrl,
-    Map<String, String>? optionalHeaders,
-    String? prefsKey,
-    String? baseApiUrl,
-  }) : _token = token,
-       _userId$ = userId$,
-       _verbose = verbose,
-       _useIp = useIp,
-       _onError = onError,
-       _shouldAnonymize = shouldAnonymize,
-       _shaFn = shaFn,
-       _proxyUrl = proxyUrl,
-       _uploadInterval = uploadInterval,
-       _optionalHeaders = optionalHeaders,
-       baseApiUrl = baseApiUrl ?? _baseUsApiUrl {
-    _batchTimer = Timer.periodic(_uploadInterval, (_) => _uploadQueuedEvents());
-    _userId$?.listen((id) => _userId = id);
-    _prefsKey = prefsKey ?? _prefsKey;
-  }
+  static const maxBatchSize = 50;
 
-  /// The Mixpanel token associated with your project.
-  final String _token;
+  /// Oldest entries are dropped beyond this, so a long offline period can't
+  /// grow storage forever. Applies to events and profile updates separately.
+  static const maxQueueSize = 1000;
 
-  /// If present and equal to true, more detailed information will be printed on error.
-  final bool _verbose;
-
-  /// If present and equal to true, the geolocation data (e.g. city & country)
-  /// will be included and inferred from client's IP address.
-  final bool _useIp;
-
-  /// In case we use [MixpanelAnalytics.batch()] we will send analytics every [uploadInterval]
-  /// Will be zero by default
-  Duration _uploadInterval = Duration.zero;
-
-  /// In case we use [MixpanelAnalytics.batch()] we need to provide a storage provider
-  /// This will be used to save the events not sent
-  @visibleForTesting
-  SharedPreferences? prefs;
-
-  /// If exists, will be sent in the event, otherwise anonymousId will be used.
-  final Stream<String?>? _userId$;
-
-  /// Stores the value of the userId
-  String? _userId;
-
-  /// The HTTP API has no SDK-managed identity. Keep an anonymous id locally so
-  /// events recorded before [userId] is set do not all share `Unknown`.
-  static const _anonymousIdPrefsKey = 'mixpanel.analytics.anonymous_id';
-  static const _anonymousIdMergedPrefsKey = 'mixpanel.analytics.anonymous_id_merged';
+  static const _requestTimeout = Duration(seconds: 30);
+  static const _anonymousIdKey = 'mixpanel.analytics.anonymous_id';
   static const _uuid = Uuid();
-  String? _anonymousId;
-  Future<String>? _loadingAnonymousId;
 
-  /// Sets the value of the userId.
-  set userId(String? id) => _userId = id;
-
-  /// Identifies the current user and merges their anonymous activity when one
-  /// is active, matching the client SDK identity flow.
-  Future<void> identify(String id) async {
-    final wasAnonymous = _userId == null;
-    final anonymousId = wasAnonymous ? await _anonymousDistinctId() : null;
-
-    // Future events belong to [id] even if the merge request is unavailable.
-    _userId = id;
-
-    if (anonymousId != null && await _sendIdentifyMerge(id, anonymousId)) {
-      prefs ??= await SharedPreferences.getInstance();
-      await prefs!.setBool(_anonymousIdMergedPrefsKey, true);
-    }
-  }
-
-  /// Sets the optional headers.
-  set optionalHeaders(Map<String, String> optionalHeaders) => _optionalHeaders = optionalHeaders;
-
-  /// Reference to the timer set to upload events in batch
-  Timer? _batchTimer;
-
-  /// If true, sensitive information like deviceId or userId will be anonymized prior to being sent.
-  final bool _shouldAnonymize;
-
-  /// As the fields to be anonymized will be the same with every event log, we can keep a cache of the values already anonymized.
-  Map<String, String>? _anonymized;
-
-  /// Function used to anonymize the data.
-  final ShaFn _shaFn;
-
-  /// If this is not null, any error will be sent to this function, otherwise `debugPrint` will be used.
-  final void Function(Object error)? _onError;
-
-  /// Queued events used when these are sent in batch.
-  final Map<String, List<dynamic>> _queuedEvents = {'track': [], 'engage': []};
-
-  List<dynamic> get _trackEvents => _queuedEvents['track']!;
-
-  List<dynamic> get _engageEvents => _queuedEvents['engage']!;
-
-  /// This is false when start and true once the events are restored from storage.
-  bool _isQueuedEventsReadFromStorage = false;
-
-  static const int maxEventsInBatchRequest = 50;
-
-  /// We can inject the client required, useful for testing
-  Client http = Client();
-
-  static const String _baseUsApiUrl = 'https://api.mixpanel.com';
-
-  static String _prefsKey = 'mixpanel.analytics';
-
-  /// Returns the value of the token in mixpanel.
-  String get mixpanelToken => _token;
-
-  /// When in batch mode, events will be added to a queue and send in batch every [_uploadInterval]
-  bool get isBatchMode => _uploadInterval.compareTo(Duration.zero) != 0;
-
-  /// Default sha function to be used when none is provided.
-  static String _defaultShaFn(String value) => value;
-
-  /// Proxy url to by pass CORs in flutter web
-  final String? _proxyUrl;
-
-  /// Optional headers to add to the requests to MixPanel.
-  Map<String, String>? _optionalHeaders;
-
-  /// By default will point to the US-based Mixpanel servers (api.mixpanel.com)
-  /// Its value can be overriden in the constructor and there you can use, for instance,
-  /// the EU-based servers url: api-eu.mixpanel.com
-  /// See this for more information: https://developer.mixpanel.com/docs/privacy-security#storing-your-data-in-the-european-union
+  final String token;
   final String baseApiUrl;
+  final Duration uploadInterval;
+  final Client _http;
 
-  /// Used in case we want to remove the timer to send batched events.
-  void dispose() {
-    _batchTimer?.cancel();
-    _batchTimer = null;
+  /// Pending data by API endpoint.
+  final Map<String, List<_Json>> _queues = {'track': [], 'engage': []};
+  final _Json _superProperties = {};
+  String? _userId;
+  String? _anonymousId;
+
+  /// Completes once saved state is loaded. State must not be used before then.
+  late final Future<void> _ready;
+  SharedPreferences? _prefs;
+  Future<void>? _pendingSave;
+  Timer? _uploadTimer;
+  final _storageLock = Lock();
+  final _uploadLock = Lock();
+
+  String get _queueKey => 'mixpanel.analytics.queue.$token';
+  String get _superPropertiesKey => 'mixpanel.analytics.super_properties.$token';
+  bool get _hasPending => _queues.values.any((queue) => queue.isNotEmpty);
+
+  /// The identified user, or a generated id until [identify] is called.
+  String get _distinctId => _userId ?? (_anonymousId ??= _uuid.v4());
+
+  /// Identifies the user and merges their anonymous activity into [id].
+  Future<void> identify(String id) async {
+    await _ready;
+
+    if (_userId == null) {
+      _enqueue('track', {
+        'event': r'$identify',
+        'properties': {r'$identified_id': id, r'$anon_id': _distinctId, 'token': token},
+      });
+      // Already merged, so it must not be reused for another user.
+      _anonymousId = null;
+    }
+    _userId = id;
+    await _save();
   }
 
-  /// Clears runtime and persisted analytics state.
+  /// Queues an event. Completes when it is saved, not when it is uploaded.
+  Future<void> track(String event, Map<String, dynamic> properties) async {
+    final time = DateTime.now().millisecondsSinceEpoch;
+    final eventProperties = _snapshot(properties);
+    await _ready;
+
+    _enqueue('track', {
+      'event': event,
+      'properties': {
+        ..._superProperties,
+        ...eventProperties,
+        'token': token,
+        'time': time,
+        'distinct_id': eventProperties['distinct_id'] ?? _distinctId,
+        // Lets Mixpanel discard duplicates when a batch is sent twice.
+        r'$insert_id': _uuid.v4(),
+      },
+    });
+    await _save();
+  }
+
+  /// Queues an update of the user's profile.
+  Future<void> setPeopleProps(Map<String, dynamic> props) async {
+    final time = DateTime.now().millisecondsSinceEpoch;
+    final profile = _snapshot(props);
+    await _ready;
+
+    _enqueue('engage', {
+      r'$set': profile,
+      r'$token': token,
+      r'$time': time,
+      r'$distinct_id': profile['distinct_id'] ?? _distinctId,
+    });
+    await _save();
+  }
+
+  /// Adds [props] to every future event.
+  Future<void> registerSuperProperties(Map<String, dynamic> props) async {
+    final added = _snapshot(props);
+    await _ready;
+    _superProperties.addAll(added);
+    await _save();
+  }
+
+  /// Like [registerSuperProperties], but keeps values that are already set.
+  Future<void> registerSuperPropertiesOnce(Map<String, dynamic> props) async {
+    final added = _snapshot(props);
+    await _ready;
+    added.forEach((key, value) => _superProperties.putIfAbsent(key, () => value));
+    await _save();
+  }
+
+  Future<void> unregisterSuperProperties(Iterable<String> props) async {
+    final removed = props.toList();
+    await _ready;
+    removed.forEach(_superProperties.remove);
+    await _save();
+  }
+
+  Future<void> clearSuperProperties() async {
+    await _ready;
+    _superProperties.clear();
+    await _save();
+  }
+
+  /// Forgets the user and super properties. Queued data is still uploaded,
+  /// since it already carries the identity it was recorded with.
   Future<void> reset() async {
+    await _ready;
     _userId = null;
     _anonymousId = null;
-    _loadingAnonymousId = null;
-    _anonymized = null;
-    _trackEvents.clear();
-    _engageEvents.clear();
-    _isQueuedEventsReadFromStorage = false;
-
-    try {
-      prefs ??= await SharedPreferences.getInstance();
-      await prefs!.remove(_prefsKey);
-      await prefs!.remove(_anonymousIdPrefsKey);
-      await prefs!.remove(_anonymousIdMergedPrefsKey);
-    } on Exception catch (error) {
-      _onErrorHandler(error, 'Error clearing events from storage');
-    }
+    _superProperties.clear();
+    await _save();
   }
 
-  /// Sends a request to track a specific event.
-  /// Requests will be sent immediately. If you want to batch the events use [MixpanelAnalytics.batch] instead.
-  /// [event] will be the name of the event.
-  /// [properties] is a map with the properties to be sent.
-  /// [time] is the date that will be added in the event. If not provided, current time will be used.
-  /// [ip] is the `ip` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  /// [insertId] is the `$insert_id` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  Future<bool> track({
-    required String event,
-    required Map<String, dynamic> properties,
-    DateTime? time,
-    String? ip,
-    String? insertId,
-  }) async {
-    final trackEvent = await _createTrackEvent(
-      event,
-      properties,
-      time ?? DateTime.now(),
-      ip,
-      insertId,
-    );
-
-    if (isBatchMode) {
-      // TODO: this should be place within an init() along within the constructor.
-      // This is not perfect, as we are waiting for the caller to send an event before sending the stored in memory.
-      // But doing it on an init() would be a breaking change.
-      // To be executed only the first time user tries to send an event
-      if (!_isQueuedEventsReadFromStorage) {
-        await _restoreQueuedEventsFromStorage();
-        _isQueuedEventsReadFromStorage = true;
-      }
-      _trackEvents.add(trackEvent);
-      return _saveQueuedEventsToLocalStorage();
-    }
-
-    final base64Event = _base64Encoder(trackEvent);
-    return _sendTrackEvent(base64Event);
-  }
-
-  /// Sends a request to engage a specific event.
-  /// Requests will be sent immediately. If you want to batch the events use [MixpanelAnalytics.batch] instead.
-  /// [operation] is the operation update as per [MixpanelUpdateOperations].
-  /// [value] is a map with the properties to be sent.
-  /// [time] is the date that will be added in the event. If not provided, current time will be used.
-  /// [ip] is the `ip` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  /// [ignoreTime] is the `$ignore_time` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  /// [ignoreAlias] is the `$ignore_alias` property as explained in [mixpanel documentation](https://developer.mixpanel.com/docs/http)
-  Future<bool> engage({
-    required MixpanelUpdateOperations operation,
-    required Object value,
-    DateTime? time,
-    String? ip,
-    bool? ignoreTime,
-    bool? ignoreAlias,
-  }) async {
-    final engageEvent = await _createEngageEvent(
-      operation,
-      value,
-      time ?? DateTime.now(),
-      ip,
-      ignoreTime,
-      ignoreAlias,
-    );
-
-    if (isBatchMode) {
-      // TODO: this should be place within an init() along within the constructor.
-      // This is not perfect, as we are waiting for the caller to send an event before sending the stored in memory.
-      // But doing it on an init() would be a breaking change.
-      // To be executed only the first time user tries to send an event
-      if (!_isQueuedEventsReadFromStorage) {
-        await _restoreQueuedEventsFromStorage();
-        _isQueuedEventsReadFromStorage = true;
-      }
-      _engageEvents.add(engageEvent);
-      return _saveQueuedEventsToLocalStorage();
-    }
-
-    final base64Event = _base64Encoder(engageEvent);
-    return _sendEngageEvent(base64Event);
-  }
-
-  /// Reads queued events from the storage when we are in batch mode.
-  /// We do this in case the app was closed with events pending to be sent.
-  Future<void> _restoreQueuedEventsFromStorage() async {
-    prefs ??= await SharedPreferences.getInstance();
-    final encoded = prefs!.getString(_prefsKey);
-    if (encoded != null) {
-      final events = json.decode(encoded) as Map<String, List<dynamic>>;
-      _queuedEvents.addAll(events);
-    }
-  }
-
-  /// If we are in batch mode we save all events in storage in case the app is closed.
-  Future<bool> _saveQueuedEventsToLocalStorage() async {
-    prefs ??= await SharedPreferences.getInstance();
-    final encoded = json.encode(_queuedEvents);
-    final result = await prefs!.setString(_prefsKey, encoded).catchError((error) {
-      _onErrorHandler(error, 'Error saving events in storage');
-      return false;
-    });
-    return result;
-  }
-
-  /// Tries to send all events pending to be send.
-  /// TODO: if error when sending, send events in isolation identify the incorrect message
-  Future<void> _uploadQueuedEvents() async {
-    await _uploadEvents(_trackEvents, _sendTrackBatch);
-    await _uploadEvents(_engageEvents, _sendEngageBatch);
-    await _saveQueuedEventsToLocalStorage();
-  }
-
-  /// Forces queued events to be uploaded immediately in batch mode.
-  /// In non-batch mode there is nothing buffered, so this is a no-op.
+  /// Uploads everything that is queued. Data that can't be delivered is kept.
   Future<void> flush() async {
-    if (!isBatchMode) {
-      return;
-    }
+    await _ready;
+    await _uploadLock.synchronized(() async {
+      _uploadTimer?.cancel();
+      _uploadTimer = null;
 
-    if (!_isQueuedEventsReadFromStorage) {
-      await _restoreQueuedEventsFromStorage();
-      _isQueuedEventsReadFromStorage = true;
-    }
-
-    await _uploadQueuedEvents();
-  }
-
-  /// As the API for Mixpanel only allows 50 events per batch, we need to restrict the events sent on each request.
-  int _getMaximumRange(int length) => length < maxEventsInBatchRequest ? length : maxEventsInBatchRequest;
-
-  /// Uploads all pending events in batches of maximum [maxEventsInBatchRequest].
-  Future<void> _uploadEvents(List<dynamic> events, Future<bool> Function(String event) sendFn) async {
-    final List<dynamic> unsentEvents = [];
-    while (events.isNotEmpty) {
-      final maxRange = _getMaximumRange(events.length);
-      final range = events.getRange(0, maxRange).toList();
-      final batch = _base64Encoder(range);
-      final success = await sendFn(batch);
-      if (!success) {
-        unsentEvents.addAll(range);
+      for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
+        if (!await _upload(endpoint, queue)) break;
       }
-      events.removeRange(0, maxRange);
-    }
-    if (unsentEvents.isNotEmpty) {
-      events.addAll(unsentEvents);
-    }
+    });
+    _scheduleUpload();
   }
 
-  /// The track event is coded into base64 with the required properties.
-  Future<Map<String, dynamic>> _createTrackEvent(
-    String event,
-    Map<String, dynamic> props,
-    DateTime time,
-    String? ip,
-    String? insertId,
-  ) async {
-    Map<String, dynamic> properties = {
-      ...props,
-      'token': _token,
-      'time': time.millisecondsSinceEpoch,
-      'distinct_id': await _distinctId(props['distinct_id']),
-    };
-    if (ip != null) {
-      properties = {...properties, 'ip': ip};
-    }
-    if (insertId != null) {
-      properties = {...properties, r'$insert_id': insertId};
-    }
-    final data = {'event': event, 'properties': properties};
-    return data;
+  void _enqueue(String endpoint, _Json data) {
+    final queue = _queues[endpoint]!..add(data);
+    if (queue.length > maxQueueSize) queue.removeRange(0, queue.length - maxQueueSize);
+    _scheduleUpload();
   }
 
-  /// The engage event is coded into base64 with the required properties.
-  Future<Map<String, dynamic>> _createEngageEvent(
-    MixpanelUpdateOperations operation,
-    Object value,
-    DateTime time,
-    String? ip,
-    bool? ignoreTime,
-    bool? ignoreAlias,
-  ) async {
-    Map<String, dynamic> data = {
-      operation.propertyKey: value,
-      r'$token': _token,
-      r'$time': time.millisecondsSinceEpoch,
-      r'$distinct_id': await _distinctId(value is Map ? value['distinct_id'] : null),
-    };
-    if (ip != null) {
-      data = {...data, r'$ip': ip};
-    }
-    if (ignoreTime != null) {
-      data = {...data, r'$ignore_time': ignoreTime};
-    }
-    if (ignoreAlias != null) {
-      data = {...data, r'$ignore_alias': ignoreAlias};
-    }
-    return data;
+  void _scheduleUpload() {
+    if (_hasPending) _uploadTimer ??= Timer(uploadInterval, () => unawaited(flush()));
   }
 
-  Future<Object> _distinctId(Object? explicitId) async {
-    if (explicitId != null) return explicitId;
-
-    final userId = _userId;
-    if (userId != null) {
-      return _shouldAnonymize ? _anonymize('userId', userId) : userId;
-    }
-
-    return _anonymousId ??= await _anonymousDistinctId();
+  /// Sends data left over from the last run without waiting for the timer, or
+  /// an app that is only ever open briefly would never upload anything.
+  Future<void> _uploadRestoredEvents() async {
+    await _ready;
+    if (_hasPending) await flush();
   }
 
-  Future<String> _anonymousDistinctId() => _loadingAnonymousId ??= _loadAnonymousId();
+  /// Returns `false` if Mixpanel is unavailable and [queue] still has data.
+  Future<bool> _upload(String endpoint, List<_Json> queue) async {
+    var batchSize = maxBatchSize;
 
-  Future<String> _loadAnonymousId() async {
-    prefs ??= await SharedPreferences.getInstance();
-    final savedId = prefs!.getString(_anonymousIdPrefsKey);
-    final wasMerged = prefs!.getBool(_anonymousIdMergedPrefsKey) ?? false;
-    if (savedId != null && savedId.isNotEmpty && !wasMerged) return savedId;
+    while (queue.isNotEmpty) {
+      final batch = queue.take(batchSize).toList();
+      final result = await _post(endpoint, batch);
 
-    final id = _uuid.v4();
-    await Future.wait([
-      prefs!.setString(_anonymousIdPrefsKey, id),
-      prefs!.remove(_anonymousIdMergedPrefsKey),
-    ]);
-    return id;
-  }
-
-  Future<bool> _sendIdentifyMerge(String identifiedId, String anonymousId) {
-    final event = {
-      'event': r'$identify',
-      'properties': {
-        r'$identified_id': identifiedId,
-        r'$anon_id': anonymousId,
-        'token': _token,
-      },
-    };
-    return _sendTrackEvent(_base64Encoder(event));
-  }
-
-  /// Event data has to be sent with base64 encoding.
-  String _base64Encoder(Object event) {
-    final str = json.encode(event);
-    final bytes = utf8.encode(str);
-    final base64 = base64Encode(bytes);
-    return base64;
-  }
-
-  Future<bool> _sendTrackEvent(String event) => _sendEvent(event, 'track');
-
-  Future<bool> _sendEngageEvent(String event) => _sendEvent(event, 'engage');
-
-  /// Sends the event to the mixpanel API endpoint.
-  Future<bool> _sendEvent(String event, String op) async {
-    var url =
-        '$baseApiUrl/$op/?data=$event&verbose=${_verbose ? 1 : 0}'
-        '&ip=${_useIp ? 1 : 0}';
-    if (_proxyUrl != null) {
-      url = url.replaceFirst('https://', '');
-      url = '$_proxyUrl/$url';
-    }
-
-    try {
-      final headers = <String, String>{};
-
-      if (_optionalHeaders?.isNotEmpty ?? false) {
-        headers.addAll(_optionalHeaders!);
+      if (result == .failed) return false;
+      if (result == .rejected && batch.length > 1) {
+        // Narrow it down, so one bad entry doesn't take valid ones with it.
+        batchSize = batch.length ~/ 2;
+        continue;
+      }
+      if (result == .rejected) {
+        debugPrint('Mixpanel: dropped a rejected "$endpoint" entry');
+        batchSize = maxBatchSize;
       }
 
-      final response = await http.get(Uri.parse(url), headers: headers);
-      return response.statusCode == 200 && _validateResponseBody(url, response.body);
-    } on Exception catch (error) {
-      _onErrorHandler(error, 'Request error to $url');
-      return false;
-    }
-  }
-
-  Future<bool> _sendTrackBatch(String event) => _sendBatch(event, 'track');
-
-  Future<bool> _sendEngageBatch(String event) => _sendBatch(event, 'engage');
-
-  /// Sends the batch of events to the mixpanel API endpoint.
-  Future<bool> _sendBatch(String batch, String op) async {
-    var url = '$baseApiUrl/$op/?verbose=${_verbose ? 1 : 0}&ip=${_useIp ? 1 : 0}';
-    if (_proxyUrl != null) {
-      url = url.replaceFirst('https://', '');
-      url = '$_proxyUrl/$url';
-    }
-    try {
-      final headers = {'Content-type': 'application/x-www-form-urlencoded'};
-
-      if (_optionalHeaders?.isNotEmpty ?? false) {
-        headers.addAll(_optionalHeaders!);
-      }
-
-      final response = await http.post(Uri.parse(url), headers: headers, body: {'data': batch});
-      return response.statusCode == 200 && _validateResponseBody(url, response.body);
-    } on Exception catch (error) {
-      _onErrorHandler(error, 'Request error to $url');
-      return false;
-    }
-  }
-
-  /// Depending on the value of [verbose], this will validate the body and handle the error.
-  /// Check [mixpanel documentation](https://developer.mixpanel.com/docs/http) for more information on `verbose`.
-  bool _validateResponseBody(String url, String body) {
-    if (_verbose) {
-      final decodedBody = json.decode(body);
-      final status = decodedBody['status'];
-      final error = decodedBody['error'];
-      if (status == 0) {
-        _onErrorHandler(null, 'Request error to $url: $error');
-        return false;
-      }
-      return true;
-    }
-    // no verbose
-    if (body == '0') {
-      _onErrorHandler(null, 'Request error to $url');
-      return false;
+      // The queue may have changed during the request, so don't rely on position.
+      final done = Set<_Json>.identity()..addAll(batch);
+      queue.removeWhere(done.contains);
+      await _save();
     }
     return true;
   }
 
-  /// Anonymizes the field but also saves it in a local cache.
-  String _anonymize(String field, String value) {
-    _anonymized ??= {};
-    if (_anonymized![field] == null) {
-      _anonymized![field] = _shaFn(value);
+  Future<_UploadResult> _post(String endpoint, List<_Json> batch) async {
+    try {
+      final response = await _http
+          .post(
+            Uri.parse('$baseApiUrl/$endpoint/?verbose=1&ip=1'),
+            body: {'data': base64Encode(utf8.encode(jsonEncode(batch)))},
+          )
+          .timeout(_requestTimeout);
+
+      final result = switch (response.statusCode) {
+        200 => switch (jsonDecode(response.body)) {
+          {'status': 1} => _UploadResult.accepted,
+          {'status': 0} => _UploadResult.rejected,
+          _ => _UploadResult.failed,
+        },
+        400 || 413 => _UploadResult.rejected,
+        _ => _UploadResult.failed,
+      };
+      if (result != .accepted) {
+        debugPrint('Mixpanel: "$endpoint" upload ${result.name} (${response.statusCode}): ${response.body}');
+      }
+      return result;
+    } catch (error) {
+      debugPrint('Mixpanel: "$endpoint" upload failed: $error');
+      return .failed;
     }
-    return _anonymized![field]!;
   }
 
-  /// Proxies the error to the callback function provided or to standard `debugPrint`.
-  void _onErrorHandler(Object? error, String message) {
-    final errorCallback = _onError;
-    if (errorCallback != null) {
-      errorCallback(error ?? message);
-    } else {
-      debugPrint(message);
+  Future<void> _load() async {
+    try {
+      final prefs = _prefs = await SharedPreferences.getInstance();
+
+      // Set by versions up to 0.0.2 to mark the saved id as already merged.
+      const mergedKey = 'mixpanel.analytics.anonymous_id_merged';
+      if (prefs.getBool(mergedKey) ?? false) {
+        await prefs.remove(mergedKey);
+      } else {
+        _anonymousId = prefs.getString(_anonymousIdKey);
+      }
+
+      if (prefs.getString(_superPropertiesKey) case final saved?) {
+        _superProperties.addAll(jsonDecode(saved) as _Json);
+      }
+      if (prefs.getString(_queueKey) case final saved?) {
+        final queues = jsonDecode(saved) as _Json;
+        for (final MapEntry(key: endpoint, value: queue) in _queues.entries) {
+          queue.addAll((queues[endpoint] as List<dynamic>? ?? const []).cast<_Json>());
+        }
+      }
+    } catch (error) {
+      debugPrint('Mixpanel: could not load saved data: $error');
     }
   }
-}
 
-extension UpdateOperationsExtension on MixpanelUpdateOperations {
-  static const Map<MixpanelUpdateOperations, String> _updateOperations = {
-    MixpanelUpdateOperations.$set: r'$set',
-    MixpanelUpdateOperations.$setOnce: r'$set_once',
-    MixpanelUpdateOperations.$add: r'$add',
-    MixpanelUpdateOperations.$append: r'$append',
-    MixpanelUpdateOperations.$union: r'$union',
-    MixpanelUpdateOperations.$remove: r'$remove',
-    MixpanelUpdateOperations.$unset: r'$unset',
-    MixpanelUpdateOperations.$delete: r'$delete',
-  };
+  /// Saves the current state. Calls made in a burst share one write, and
+  /// writes never overlap.
+  Future<void> _save() => _pendingSave ??= Future.microtask(
+    () => _storageLock.synchronized(() {
+      _pendingSave = null; // Later changes need a write of their own.
+      return _write();
+    }),
+  );
 
-  String get propertyKey => _updateOperations[this]!;
+  Future<void> _write() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+
+    final state = {
+      _queueKey: _hasPending ? jsonEncode(_queues) : null,
+      _superPropertiesKey: _superProperties.isEmpty ? null : jsonEncode(_superProperties),
+      _anonymousIdKey: _anonymousId,
+    };
+    try {
+      for (final MapEntry(:key, :value) in state.entries) {
+        if (value == prefs.getString(key)) continue;
+        await (value == null ? prefs.remove(key) : prefs.setString(key, value));
+      }
+    } catch (error) {
+      debugPrint('Mixpanel: could not save data: $error');
+    }
+  }
+
+  /// Copies [props], so later changes by the caller have no effect. Throws here
+  /// if a value isn't JSON, rather than when the whole queue is saved.
+  static _Json _snapshot(_Json props) => jsonDecode(jsonEncode(props)) as _Json;
 }

@@ -8,6 +8,7 @@ class MixpanelConfig {
   const MixpanelConfig({
     this.serverUrl = 'https://api-eu.mixpanel.com',
     this.logging = false,
+    this.uploadInterval = const Duration(seconds: 60),
   });
 
   /// Enables SDK logging when `true`.
@@ -15,6 +16,11 @@ class MixpanelConfig {
 
   /// Mixpanel ingest endpoint.
   final String serverUrl;
+
+  /// How often queued events are uploaded on Windows and Linux.
+  ///
+  /// Other platforms use the native SDK's own schedule.
+  final Duration uploadInterval;
 }
 
 /// Base contract used by platform-specific Mixpanel implementations.
@@ -35,7 +41,7 @@ abstract class MixpanelBase<SDK> {
   /// Maps an anonymous id to a known user id.
   Future<void> alias(String alias, String distinctId);
 
-  /// Clears local identity and stored queue data.
+  /// Clears local identity and super properties, e.g. when a user logs out.
   Future<void> reset();
 
   /// Sends queued events immediately.
