@@ -1,60 +1,69 @@
-import 'dart:io';
-
-import 'package:basic_mixpanel/src/base.dart';
-import 'package:basic_mixpanel/src/desktop.dart' deferred as desktop;
-import 'package:basic_mixpanel/src/native.dart' deferred as native;
+import 'package:basic_mixpanel/src/desktop_client.dart';
+import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 
-export 'package:basic_mixpanel/src/base.dart' show MixpanelConfig;
+export 'package:mixpanel_flutter/mixpanel_flutter.dart';
 
-/// Cross-platform Mixpanel client.
-class Mixpanel extends MixpanelBase<MixpanelBase<dynamic>> {
-  /// Creates a Mixpanel client and lazily loads the platform SDK.
-  Mixpanel.init(super.token, [MixpanelConfig config = const .new()]) : super.init(sdk: _loadLib(token, config));
+/// Creates [Mixpanel] instances that also work on Windows and Linux.
+abstract final class BasicMixpanel {
+  static final _desktopInstances = <String, Future<Mixpanel>>{};
 
-  static Future<MixpanelBase<dynamic>> _loadLib(String token, MixpanelConfig config) async {
-    if (kIsWeb || Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
-      await native.loadLibrary();
-      return native.MixpanelNative.init(token, config);
-    } else {
-      await desktop.loadLibrary();
-      return desktop.MixpanelDesktop.init(token, config);
+  /// Like [Mixpanel.init], with support for Windows and Linux.
+  ///
+  /// Differs from [Mixpanel.init] in its defaults: [serverURL] is Mixpanel's EU
+  /// server, and [config] ignores the browser's "Do Not Track" setting.
+  ///
+  /// [uploadInterval] is how often queued events are sent on Windows and Linux.
+  /// [trackAutomaticEvents], [config], [featureFlags] and [autocaptureOptions]
+  /// have no effect there. Later calls with the same [token] return the first
+  /// instance on those platforms.
+  static Future<Mixpanel> init(
+    String token, {
+    required bool trackAutomaticEvents,
+    bool optOutTrackingDefault = false,
+    Map<String, dynamic>? superProperties,
+    Map<String, dynamic>? config = const {'ignore_dnt': true},
+    FeatureFlagsConfig? featureFlags,
+    String serverURL = 'https://api-eu.mixpanel.com',
+    AutocaptureOptions? autocaptureOptions,
+    Duration uploadInterval = const Duration(seconds: 60),
+  }) {
+    final isDesktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
+
+    if (!isDesktop) {
+      return Mixpanel.init(
+        token,
+        trackAutomaticEvents: trackAutomaticEvents,
+        optOutTrackingDefault: optOutTrackingDefault,
+        superProperties: superProperties,
+        config: config,
+        featureFlags: featureFlags,
+        serverURL: serverURL,
+        autocaptureOptions: autocaptureOptions,
+      );
     }
+
+    return _initDesktop(
+      token,
+      superProperties: superProperties,
+      load: () => DesktopClient.load(
+        token: token,
+        serverUrl: serverURL,
+        uploadInterval: uploadInterval,
+        optOutByDefault: optOutTrackingDefault,
+      ),
+    );
   }
 
-  @override
-  identify(id) => use((sdk) => sdk.identify(id));
-
-  @override
-  alias(alias, distinctId) => use((sdk) => sdk.alias(alias, distinctId));
-
-  @override
-  reset() => use((sdk) => sdk.reset());
-
-  @override
-  flush() => use((sdk) => sdk.flush());
-
-  @override
-  registerSuperProperties(props) => use((sdk) => sdk.registerSuperProperties(props));
-
-  @override
-  registerSuperPropertiesOnce(props) => use((sdk) => sdk.registerSuperPropertiesOnce(props));
-
-  @override
-  unregisterSuperProperty(prop) => use((sdk) => sdk.unregisterSuperProperty(prop));
-
-  @override
-  unregisterSuperProperties(props) => use((sdk) => sdk.unregisterSuperProperties(props));
-
-  @override
-  clearSuperProperties() => use((sdk) => sdk.clearSuperProperties());
-
-  @override
-  track(event, {properties = const {}}) => use((sdk) => sdk.track(event, properties: properties));
-
-  @override
-  setPeopleProp(prop, to) => use((sdk) => sdk.setPeopleProp(prop, to));
-
-  @override
-  setPeopleProps(props) => use((sdk) => sdk.setPeopleProps(props));
+  static Future<Mixpanel> _initDesktop(
+    String token, {
+    required Map<String, dynamic>? superProperties,
+    required Future<DesktopClient> Function() load,
+  }) async {
+    // Two instances would overwrite each other's saved events.
+    final mixpanel = await (_desktopInstances[token] ??= load().then(DesktopMixpanel.new));
+    if (superProperties != null) await mixpanel.registerSuperProperties(superProperties);
+    return mixpanel;
+  }
 }

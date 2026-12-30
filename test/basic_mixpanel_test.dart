@@ -1,72 +1,71 @@
 import 'package:basic_mixpanel/basic_mixpanel.dart';
+import 'package:basic_mixpanel/src/desktop_mixpanel.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mixpanel_flutter/codec/mixpanel_message_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const channel = MethodChannel('mixpanel_flutter', StandardMethodCodec(MixpanelMessageCodec()));
+  final nativeCalls = <MethodCall>[];
 
-  group('MixpanelConfig', () {
-    test('uses documented defaults', () {
-      const config = MixpanelConfig();
-
-      expect(config.logging, isFalse);
-      expect(config.serverUrl, 'https://api-eu.mixpanel.com');
-      expect(config.uploadInterval, const Duration(seconds: 60));
-    });
-
-    test('accepts overrides', () {
-      const config = MixpanelConfig(
-        logging: true,
-        serverUrl: 'https://api.mixpanel.com',
-        uploadInterval: Duration(seconds: 5),
-      );
-
-      expect(config.logging, isTrue);
-      expect(config.serverUrl, 'https://api.mixpanel.com');
-      expect(config.uploadInterval, const Duration(seconds: 5));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    nativeCalls.clear();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      nativeCalls.add(call);
+      return null;
     });
   });
 
-  group('Mixpanel', () {
-    test('creates an instance with the provided token', () {
-      final mixpanel = Mixpanel.init('token-123');
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-      expect(mixpanel.token, 'token-123');
-      expect(mixpanel, isA<Mixpanel>());
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    test('uses the desktop client on ${platform.name}', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      final mixpanel = await BasicMixpanel.init(platform.name, trackAutomaticEvents: true, superProperties: {'a': 1});
+      await mixpanel.track('opened');
+
+      expect(mixpanel, isA<DesktopMixpanel>());
+      expect(await mixpanel.getSuperProperties(), {'a': 1});
+      expect(nativeCalls, isEmpty);
     });
+  }
 
-    test('alias is exposed and completes', () async {
-      final mixpanel = Mixpanel.init('token-123');
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
+    test('uses the official SDK on ${platform.name}', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      final mixpanel = await BasicMixpanel.init('token', trackAutomaticEvents: true, superProperties: {'a': 1});
 
-      await mixpanel.alias('user-456', 'anon-123');
+      expect(mixpanel, isNot(isA<DesktopMixpanel>()));
+      expect(nativeCalls.single.method, 'initialize');
+      expect(
+        nativeCalls.single.arguments,
+        allOf(
+          containsPair('token', 'token'),
+          containsPair('trackAutomaticEvents', true),
+          containsPair('optOutTrackingDefault', false),
+          containsPair('superProperties', {'a': 1}),
+          containsPair('config', {'ignore_dnt': true}),
+          containsPair('serverURL', 'https://api-eu.mixpanel.com'),
+        ),
+      );
     });
+  }
 
-    test('reset clears the persisted anonymous id', () async {
-      SharedPreferences.setMockInitialValues({'mixpanel.analytics.anonymous_id': 'anon-1'});
-      final prefs = await SharedPreferences.getInstance();
+  test('the same token shares one desktop instance, even after a failed init', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await expectLater(
+      BasicMixpanel.init('shared', trackAutomaticEvents: true, superProperties: {'bad': Object()}),
+      throwsA(isA<Error>()),
+    );
+    final [first, second] = await Future.wait([
+      BasicMixpanel.init('shared', trackAutomaticEvents: true),
+      BasicMixpanel.init('shared', trackAutomaticEvents: true),
+    ]);
 
-      final mixpanel = Mixpanel.init('token-123');
-      await mixpanel.reset();
-
-      expect(prefs.getString('mixpanel.analytics.anonymous_id'), isNull);
-    });
-
-    test('flush is exposed and completes', () async {
-      final mixpanel = Mixpanel.init('token-123');
-
-      await mixpanel.flush();
-    });
-
-    test('unregisterSuperProperty is exposed and completes', () async {
-      final mixpanel = Mixpanel.init('token-123');
-
-      await mixpanel.unregisterSuperProperty('region');
-    });
-
-    test('unregisterSuperProperties is exposed and completes', () async {
-      final mixpanel = Mixpanel.init('token-123');
-
-      await mixpanel.unregisterSuperProperties(['region', 'plan']);
-    });
+    expect(first, same(second));
   });
 }
