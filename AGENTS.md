@@ -23,5 +23,5 @@ flutter test
 - Use the official SDK's types and copy its behaviour. Read its source in the pub cache before you write our version of something.
 - Never call `Hive.init`. The app may use Hive too.
 - `lib/src/` only runs on Windows and Linux, so it can use `dart:io`. It is still compiled into web apps, where `dart:io` calls throw, so `BasicMixpanel.init` must never reach it on the web.
-- The pubspec must resolve on Dart 3.10. Check the SDK constraint of a dependency before you raise its version.
+- The pubspec must resolve on Flutter 3.44, which has Dart 3.12. Check the SDK constraint of a dependency before you raise its version.
 - Update `CHANGELOG.md` and the docs with the code. Commit or push only when asked.

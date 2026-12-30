@@ -14,13 +14,10 @@ import 'package:synchronized/synchronized.dart';
 class DesktopStorage {
   DesktopStorage(
     String token, {
-    required String? Function(Object key) encode,
-    required Iterable<Object> Function() keys,
-    required void Function(String message) log,
-  }) : _name = 'mixpanel_$token',
-       _encode = encode,
-       _keys = keys,
-       _log = log;
+    required this._encode,
+    required this._keys,
+    required this._log,
+  }) : _name = 'mixpanel_$token';
 
   /// One box per token.
   final String _name;

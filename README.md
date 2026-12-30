@@ -37,7 +37,7 @@ await mixpanel.flush();
 - `serverURL` is Mixpanel's EU server, `https://api-eu.mixpanel.com`. For US projects, pass `https://api.mixpanel.com`.
 - `config` ignores the browser's "Do Not Track" setting on web.
 
-Requires iOS 15 and macOS 12 or later.
+Requires Flutter 3.44, iOS 15 and macOS 12 or later.
 
 ## Windows and Linux
 

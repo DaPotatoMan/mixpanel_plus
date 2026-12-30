@@ -17,9 +17,8 @@ enum UploadResult {
 
 /// Sends data to Mixpanel's HTTP API, and tells what became of it.
 class DesktopUploader {
-  DesktopUploader(Client client, {required this.serverUrl, required void Function(String message) log})
-    : _log = log,
-      _http = RetryClient(
+  DesktopUploader(Client client, {required this.serverUrl, required this._log})
+    : _http = RetryClient(
         client,
         retries: 2,
         when: (response) => response.statusCode == 429 || response.statusCode >= 500,

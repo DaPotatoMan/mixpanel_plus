@@ -7,7 +7,7 @@ import 'package:basic_mixpanel/src/http_api.dart';
 /// Every entry has a key, which is also its key in storage. Keys only grow, so
 /// they give the order, also after a restart.
 class DesktopQueue {
-  DesktopQueue({required void Function(int key) onChanged}) : _onChanged = onChanged;
+  DesktopQueue({required this._onChanged});
 
   /// The oldest entries of an endpoint are dropped beyond this, so a long
   /// offline period can't grow storage forever.

@@ -29,8 +29,8 @@ class DesktopClient {
     required String serverUrl,
     required this.uploadInterval,
     required Client client,
-    required DesktopDevice device,
-  }) : _device = device {
+    required this._device,
+  }) {
     _uploader = DesktopUploader(client, serverUrl: serverUrl, log: _log);
     _storage = DesktopStorage(
       token,
