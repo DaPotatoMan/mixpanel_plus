@@ -40,12 +40,13 @@ Requires iOS 15 and macOS 12 or later.
 
 ## Windows and Linux
 
-- Events are saved to disk and uploaded in batches of up to 50 every 60 seconds. Change this with `BasicMixpanel.init(uploadInterval: ...)`.
-- Events that can't be delivered are kept and retried, including after a restart. Up to 1,000 are kept; beyond that the oldest are dropped.
-- `await mixpanel.track(...)` completes when the event is saved, not when it is uploaded. Call `flush()` to upload right away, for example before the app closes.
-- Profile updates made before `identify()` are held until it is called.
+Events are saved to disk and uploaded in batches every 60 seconds, or when you call `flush()`. Events that can't be delivered are retried, including after a restart.
 
-Not supported on Windows and Linux:
+Feature flags, automatic events and automatic click capture aren't supported. See [feature parity](docs/feature-parity.md) for the full comparison.
 
-- Feature flags: you always get the fallback value you pass in.
-- Automatic events and automatic click capture. Calling `mixpanel.autocapture.trackClick(...)` and similar yourself does work.
+## Documentation
+
+- [Feature parity](docs/feature-parity.md)
+- [How Windows and Linux support works](docs/desktop.md)
+- [Migrating from 0.0.2](docs/migration.md)
+- [Architecture](docs/architecture.md), for contributors
