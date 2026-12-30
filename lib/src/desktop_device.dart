@@ -18,7 +18,7 @@ class DesktopDevice {
     return DesktopDevice._({
       'mp_lib': 'flutter',
       r'$lib_version': libraryVersion,
-      r'$os': defaultTargetPlatform == TargetPlatform.windows ? 'Windows' : 'Linux',
+      r'$os': defaultTargetPlatform == .windows ? 'Windows' : 'Linux',
       r'$os_version': Platform.operatingSystemVersion,
       if (computer != null) ...{
         r'$manufacturer': computer.manufacturer,

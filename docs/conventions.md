@@ -59,6 +59,23 @@ Apps get the official `mixpanel_flutter` types on every platform, so:
 
 ## Dart
 
+### Prefer modern Dart
+
+The package's language version is Dart 3.12. Use a newer feature wherever it makes the code shorter and no harder to read:
+
+| Feature | Use it for | Example |
+|---|---|---|
+| Dot shorthands | An enum value, a static member or a named constructor, where the line already shows which type is meant | `_enqueue(.track, ...)`, `return .failed`, `updatePeople(const .delete())` |
+| Switch expressions and patterns | Choosing a value by type or shape, and taking JSON apart | `switch (value) { DateTime() => ..., Uri() => ..., _ => throw ... }` |
+| Private named parameters | A named parameter that sets a private field | `DesktopUploader(client, {required this._log})` |
+| Collection `if`, `for` and spreads | Building a map or list in one expression | `if (screen != null) ...{r'$screen_width': ...}` |
+
+The older form stays where it reads better:
+
+- **Keep the type name when the shorthand would be `.new`,** or when the reader can't tell the type from the line. Write `const Duration(seconds: 60)`, not `const .new(seconds: 60)`.
+
+When the package requires a newer Dart, the same test applies to what it adds: use it if the code gets shorter and stays as clear. Primary constructors come with Dart 3.13. Use them from then on for a class whose constructor only stores its parameters or passes them to `super`.
+
 ### Pick the type that fits
 
 | You have | Use | Example |

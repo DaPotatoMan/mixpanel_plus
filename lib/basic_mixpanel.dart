@@ -29,7 +29,7 @@ abstract final class BasicMixpanel {
     AutocaptureOptions? autocaptureOptions,
     Duration uploadInterval = const Duration(seconds: 60),
   }) {
-    final isDesktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
+    final isDesktop = !kIsWeb && (defaultTargetPlatform == .windows || defaultTargetPlatform == .linux);
 
     if (!isDesktop) {
       return Mixpanel.init(
